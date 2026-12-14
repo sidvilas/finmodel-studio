@@ -1,4 +1,4 @@
-import type { BuildCtx, ChartSpec, Commentary, EngineDef, FieldDef, Fmt, KV, KPI, ModelId, Row, Schedule } from '../types/models';
+import type { BuildCtx, ChartSpec, Commentary, DatasetDef, DatasetRow, EngineDef, FieldDef, Fmt, KV, KPI, ModelId, Row, Schedule } from '../types/models';
 import { K, KP, sensGrid } from './common';
 
 /**
@@ -25,6 +25,9 @@ export interface IndustrySpec {
   id: ModelId; label: string; short: string; description: string; keywords: [RegExp, number][];
   fields: FieldDef[];
   n?: number;
+  datasets?: DatasetDef[];
+  /** Returns display names for placeholders such as 'Division 1'. Applied to every label in the result. */
+  names?: (d: Record<string, DatasetRow[]>) => Record<string, string>;
   firstCol?: string;
   scheds: SchedSpec[];
   kvs: KvSpec[];
@@ -109,8 +112,23 @@ export function industryEngine(spec: IndustrySpec): EngineDef {
   const cols = [spec.firstCol ?? 'Y0 (LTM)', ...Array.from({ length: n }, (_, i) => `Y${i + 1}`)];
   const engine: EngineDef = {
     id: spec.id, label: spec.label, short: spec.short, description: spec.description, keywords: spec.keywords,
-    unit: 'm', fields: spec.fields, datasets: [],
+    unit: 'm', fields: spec.fields, datasets: spec.datasets ?? [],
     build(p, _d, ctx: BuildCtx) {
+      const out = base(p, _d, ctx);
+      if (!spec.names) return out;
+      const map = spec.names(_d);
+      const re = new RegExp(Object.keys(map).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+      const walk = (v: unknown): unknown => {
+        if (typeof v === 'string') return v.replace(re, (m) => map[m] ?? m);
+        if (Array.isArray(v)) return v.map(walk);
+        if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, k === 'f' || k === 'id' ? x : walk(x)]));
+        return v;
+      };
+      return walk(out) as typeof out;
+    },
+  };
+  const base = (p: Record<string, number>, _d: Record<string, DatasetRow[]>, ctx: BuildCtx) => {
+    {
       const rows: Record<string, number[]> = {};
       for (const s of spec.scheds) for (const r of s.rows) rows[r.id] = new Array(ncols).fill(undefined);
       const kvv: Record<string, number> = {};
@@ -167,7 +185,7 @@ export function industryEngine(spec: IndustrySpec): EngineDef {
           valuationTitle: dk.valuationTitle,
         },
       };
-    },
+    }
   };
   return engine;
 }

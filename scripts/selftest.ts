@@ -46,7 +46,7 @@ import { waterfall } from '../src/engines/capTable';
   console.log(bad2 ? `waterfall: ${bad2} FAILURES` : 'waterfall: conservation, seniority and conversion checks passed');
   if (bad2) process.exit(1);
 }
-for (const id of ['mna', 'capTable', 'credit'] as const) {
+for (const id of ['mna', 'capTable', 'credit', 'bank', 'insurance', 'oilGas', 'utility', 'retail', 'hospital', 'telecom', 'manufacturing', 'airline', 'pharma', 'fmcg', 'renewables', 'allocator', 'conglomerate'] as const) {
   for (const sc of ['bear', 'base', 'bull'] as ScenarioKey[]) {
     const r = runModel(defaultModelState(id), sc, 'USD');
     const g = r.valuation.filter((k) => k.group === 'Integrity');

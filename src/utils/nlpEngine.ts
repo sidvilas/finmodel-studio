@@ -17,6 +17,7 @@ const SPECS: EntitySpec[] = [
   { entity: 'debtPct', kind: 'pct', kw: /(debt|leverage|loan[- ]to[- ](cost|value)|ltc|ltv|gearing)(?! at)/gi },
   { entity: 'interestRate', kind: 'pct', kw: /interest( rate)?|cost of debt|coupon|borrowing rate|\bat\b(?=\s*\d+(\.\d+)?\s*%)/gi },
   { entity: 'taxRate', kind: 'pct', kw: /tax( rate)?/gi },
+  { entity: 'capital', kind: 'money', kw: /to invest|\binvest(?:ing|ment)?\b|\bbudget\b|\bcorpus\b|capital (?:of|available)|funds? (?:of|available)|lump ?sum/gi },
   { entity: 'wacc', kind: 'pct', kw: /wacc|discount rate|cost of capital/gi },
   { entity: 'terminalGrowth', kind: 'pct', kw: /terminal growth|perpetual(ity)? growth|long[- ]term growth/gi },
   { entity: 'capRate', kind: 'pct', kw: /cap(italisation|italization)? rate|exit yield/gi },
@@ -201,6 +202,25 @@ export function classifyIntent(text: string, wb?: ParsedWorkbook | null): { mode
   return { models: picked.length ? picked : [ranked[0][0] as ModelId], bundle: false, scores };
 }
 
+/** Reads a list such as "retail revenue 500 crore, telecom 800 crore and cement 300 crore" into named divisions (revenue in millions). */
+export function extractDivisions(text: string): { name: string; revenue: number }[] {
+  const out: { name: string; revenue: number }[] = [];
+  const t = text.replace(/\s+/g, ' ');
+  const SEG = /([A-Za-z][A-Za-z&\/'-]*(?: [A-Za-z&\/'-]+){0,2}?)\s*(?:division|segment|business|unit|vertical)?\s*(?:revenues?|sales|turnover)?\s*(?:of|at|is|:|=|-)?\s*(?:aed|usd|inr|rs\.?|[$₹€£])?\s*(\d[\d,]*(?:\.\d+)?)\s*(crores?|cr|lakhs?|lac|million|mn|billion|bn|m|b|k)\b/gi;
+  const STOP = /^(and|with|the|a|an|of|has|have|are|is|three|four|five|two|divisions?|segments?|businesses|units?|verticals?|group|company|conglomerate|multi[- ]division|revenues?|sales|turnover|annual|total|india|indian|in|its|our|my|build|model|financial|for|include|includes|including|namely|being|having|where|each|first|second|third|fourth|fifth)$/i;
+  for (const m of t.matchAll(SEG)) {
+    const words = m[1].split(' ').filter((w) => w);
+    while (words.length && STOP.test(words[0])) words.shift();
+    while (words.length && STOP.test(words[words.length - 1])) words.pop();
+    if (!words.length) continue;
+    if (/debt|cash|ebitda|loan|capex|margin|profit|interest|tax|growth|borrow|equity|valuation|multiple/i.test(words.join(' '))) continue;
+    const name = words.join(' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    const value = parseFloat(m[2].replace(/,/g, '')) * (SCALE[m[3].toLowerCase()] ?? 1);
+    if (Number.isFinite(value) && value > 0) out.push({ name, revenue: value });
+  }
+  return out.slice(0, 5);
+}
+
 export function parsePrompt(text: string, wb?: ParsedWorkbook | null): NlpResult {
   const notes: string[] = [];
   const clean = text.replace(/\s+/g, ' ').trim();
@@ -210,8 +230,11 @@ export function parsePrompt(text: string, wb?: ParsedWorkbook | null): NlpResult
   const sc = scenarioFrom(clean);
   const crore = /\bcr(ore)?s?\b|lakh/i.test(clean);
   if (crore && !currency) notes.push('Crore/lakh units detected; currency set to INR.');
+  const divisions = models.includes('conglomerate') ? extractDivisions(clean) : [];
+  if (divisions.length >= 2) models.splice(0, models.length, 'conglomerate');
+  if (divisions.length >= 2) notes.push(`Divisions read from your text: ${divisions.map((d) => d.name).join(', ')}.`);
   return {
-    models, bundle, entities, currency: currency ?? (crore ? 'INR' : undefined), scenario: sc,
+    models, bundle, entities, currency: currency ?? (crore ? 'INR' : undefined), scenario: sc, divisions: divisions.length >= 2 ? divisions : undefined,
     wantsDeck: DECK_RE.test(clean), notes,
   };
 }
@@ -256,6 +279,12 @@ export function buildProject(
     for (const f of e.fields) {
       if (!f.entity || ent[f.entity] === undefined || !Number.isFinite(ent[f.entity])) continue;
       sources[`${m.model}.${f.key}`] = nlp.entities[f.entity] !== undefined ? 'Read from the text you typed' : wb ? `Read from your upload: ${wb.fileName}` : 'Read from your input';
+    }
+    if (m.model === 'conglomerate' && nlp.divisions?.length) {
+      nlp.divisions.forEach((d, i) => { m.params[`r${i + 1}`] = d.revenue; sources[`conglomerate.r${i + 1}`] = 'Read from the text you typed'; });
+      for (let i = nlp.divisions.length; i < 5; i++) m.params[`r${i + 1}`] = 0;
+      m.datasets.divs = Array.from({ length: 5 }, (_, i) => ({ name: nlp.divisions![i]?.name ?? `Division ${i + 1}` }));
+      applied[m.model] = [...(applied[m.model] ?? []), ...nlp.divisions.map((d) => `${d.name} revenue`)];
     }
     for (const d of e.datasets) {
       const rows = wb?.datasets?.[d.key] as DatasetRow[] | undefined;

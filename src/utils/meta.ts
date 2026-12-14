@@ -261,6 +261,14 @@ export const MODEL_NOTES: Record<ModelId, ModelNote> = {
       'No churn and gross-add funnel, tower or lease liabilities, handset subsidies, enterprise or fixed-line segments, licence renewal schedule or tax on spectrum.',
     ],
   },
+  conglomerate: {
+    assumes: ['Up to five divisions, each with its own growth, EBITDA margin, capex and multiple. Sales between divisions are removed from revenue with no effect on EBITDA. One group tax rate, interest rate and net debt. Minorities take a fixed share of profit and value.'],
+    doesNot: ['No profit elimination on sales between divisions, no entity-level debt or tax, no goodwill or purchase accounting, no foreign currency translation (use the Consolidation model for regional entities).', 'No dividends or share buybacks.'],
+  },
+  allocator: {
+    assumes: ['Five routes for one lump sum: rented commercial property, build and sell, joint development with a landowner, land only, and a fixed deposit. Wealth is shown after entry costs and after tax at the rates entered. Build and sell and joint development take the money out only as units sell.'],
+    doesNot: ['No legal, title, approval or RERA analysis. No GST. Tax rates are assumptions to confirm with a CA.', 'No interim return on idle cash, no phasing of construction spend, no partial splits across routes.', 'Not investment advice: the output compares routes on the numbers entered and nothing more.'],
+  },
   airline: {
     assumes: ['Fleet grows by a fixed number of aircraft a year. Revenue is capacity x load factor x yield. Fuel and other costs are per seat-km. Aircraft are leased, with a deposit paid on each new one.'],
     doesNot: ['No route-level economics, seasonality, fuel hedging or currency effects.', 'Leases are treated as operating cost, not split into depreciation and interest as under IFRS 16.', 'No working capital or ticket pre-sales.'],

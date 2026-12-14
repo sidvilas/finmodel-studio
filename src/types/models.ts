@@ -30,6 +30,8 @@ export type ModelId =
   | 'hospital'
   | 'telecom'
   | 'manufacturing'
+  | 'allocator'
+  | 'conglomerate'
   | 'airline'
   | 'pharma'
   | 'fmcg'
@@ -277,6 +279,8 @@ export interface ParsedWorkbook {
 }
 
 export interface NlpResult {
+  /** Named divisions read from the text (revenue in millions). */
+  divisions?: { name: string; revenue: number }[];
   models: ModelId[];
   bundle: boolean;
   entities: Entities;

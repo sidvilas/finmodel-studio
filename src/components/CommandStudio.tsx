@@ -35,7 +35,7 @@ export interface StudioProps {
   onOpenCase: (id: string) => void;
 }
 
-const INDUSTRY = ['bank', 'insurance', 'oilGas', 'utility', 'retail', 'hospital', 'telecom', 'manufacturing', 'airline', 'pharma', 'fmcg', 'renewables'];
+const INDUSTRY = ['bank', 'insurance', 'oilGas', 'utility', 'retail', 'hospital', 'telecom', 'manufacturing', 'allocator', 'airline', 'pharma', 'fmcg', 'renewables'];
 
 export function CommandStudio(p: StudioProps) {
   const { wb, setWb, prompt, setPrompt, override, setOverride } = p;
@@ -82,7 +82,7 @@ export function CommandStudio(p: StudioProps) {
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16 pt-10">
       <header className="mb-8 text-center">
-        <div className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full bg-navy-900 px-3 py-1 text-xs font-medium text-gold-400"><Layers size={14} /> {ENGINES.length} models across finance and 8 industries | formula-driven Excel and deck | every assumption editable</div>
+        <div className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full bg-navy-900 px-3 py-1 text-xs font-medium text-gold-400"><Layers size={14} /> {ENGINES.length} models across finance and industries | formula-driven Excel and deck | every assumption editable</div>
         <h1 className="text-3xl font-bold tracking-tight text-navy-900 sm:text-4xl">Financial models and executive decks in one step</h1>
         <p className="mx-auto mt-3 max-w-2xl text-slate-600">Upload files in almost any format, or describe what you need. You get a formula-driven Excel model with every number traced to its source, and a consulting deck. Every assumption is editable, and the tool states what it does not do.</p>
       </header>

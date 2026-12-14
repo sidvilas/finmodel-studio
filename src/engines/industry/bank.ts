@@ -6,7 +6,7 @@ const fields: FieldDef[] = [
   { key: 'loans0', label: 'Gross loans (opening)', group: 'Balance sheet', fmt: 'cur', def: 10000 },
   { key: 'loanG', label: 'Loan growth per year', group: 'Balance sheet', fmt: 'pct', def: 0.12, sc: { bear: -0.04, bull: 0.02, mode: 'add' } },
   { key: 'dep0', label: 'Customer deposits (opening)', group: 'Balance sheet', fmt: 'cur', def: 11000 },
-  { key: 'depG', label: 'Deposit growth per year', group: 'Balance sheet', fmt: 'pct', def: 0.11, sc: { bear: -0.03, bull: 0.01, mode: 'add' } },
+  { key: 'depG', label: 'Deposit growth per year', group: 'Balance sheet', fmt: 'pct', def: 0.11, sc: { bear: -0.03, bull: 0.02, mode: 'add' } },
   { key: 'sec0', label: 'Investment securities (opening)', group: 'Balance sheet', fmt: 'cur', def: 3000 },
   { key: 'secG', label: 'Securities growth per year', group: 'Balance sheet', fmt: 'pct', def: 0.08 },
   { key: 'bor0', label: 'Borrowings and wholesale funding (opening)', group: 'Balance sheet', fmt: 'cur', def: 1500 },

@@ -26,6 +26,8 @@ import { retail } from './industry/retail';
 import { hospital } from './industry/hospital';
 import { telecom } from './industry/telecom';
 import { manufacturing } from './industry/manufacturing';
+import { conglomerate } from './industry/conglomerate';
+import { allocator } from './industry/allocator';
 import { airline } from './industry/airline';
 import { pharma } from './industry/pharma';
 import { fmcg } from './industry/fmcg';
@@ -33,7 +35,7 @@ import { renewables } from './industry/renewables';
 
 export const ENGINES: EngineDef[] = [
   threeStatement, fpa, cash13, consolidation, dcf, tradingComps, precedents, sotp, lbo, accretion, ipo, realEstate, projectFinance, saas, options, mna, capTable, credit,
-  bank, insurance, oilGas, utility, retail, hospital, telecom, manufacturing, airline, pharma, fmcg, renewables,
+  bank, insurance, oilGas, utility, retail, hospital, telecom, manufacturing, allocator, conglomerate, airline, pharma, fmcg, renewables,
 ];
 export const ENGINE_MAP = Object.fromEntries(ENGINES.map((e) => [e.id, e])) as Record<ModelId, EngineDef>;
 
