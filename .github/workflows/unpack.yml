@@ -1,0 +1,26 @@
+name: Unpack and deploy
+on:
+  push:
+    branches: [main]
+    paths: ['finmodel-studio.zip']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if [ -f finmodel-studio.zip ]; then
+            unzip -o finmodel-studio.zip
+            rm finmodel-studio.zip
+            git config user.name "github-actions"
+            git config user.email "actions@github.com"
+            git add -A
+            git commit -m "Financial Model Studio 2.0" || true
+            git push
+            gh workflow run deploy.yml
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
