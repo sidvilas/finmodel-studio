@@ -50,6 +50,14 @@ const FN = {
   AVERAGE: (...a: unknown[]) => { const f = flat(a); return f.reduce((s, x) => s + x, 0) / f.length; },
   ABS: Math.abs, SQRT: Math.sqrt, EXP: Math.exp, LN: Math.log,
   ROUND: excelRound,
+  IRR: (...a: unknown[]) => {
+    const cf = flat(a);
+    const npv = (r: number) => cf.reduce((s, x, i) => s + x / Math.pow(1 + r, i), 0);
+    let lo = -0.95, hi = 10;
+    if (npv(lo) * npv(hi) > 0) return NaN;
+    for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (npv(lo) * npv(mid) <= 0) hi = mid; else lo = mid; }
+    return (lo + hi) / 2;
+  },
   AND: (...a: unknown[]) => a.every(Boolean),
   OR: (...a: unknown[]) => a.some(Boolean),
 };

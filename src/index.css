@@ -22,3 +22,10 @@ body { @apply bg-slate-50 text-slate-800 antialiased; font-family: Inter, system
 .scroll-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
 
 html, body { overflow-x: hidden; }
+
+@media print {
+  .fixed, header, [aria-label="Add model"] { display: none !important; }
+  body { background: white !important; }
+  .card { break-inside: avoid; box-shadow: none !important; }
+  main { max-width: 100% !important; }
+}

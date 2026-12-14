@@ -1,7 +1,7 @@
 import type { CurrencyCode, Framework, ModelId, ProjectState, RuleRow } from '../types/models';
 
 export const APP_NAME = 'Financial Model Studio';
-export const APP_VERSION = '3.0.0';
+export const APP_VERSION = '4.1.0';
 export const ENGINE_LIBRARY_VERSION = '2026.12';
 
 /* --------------------------------- run fingerprint --------------------------------- */
@@ -264,6 +264,18 @@ export const MODEL_NOTES: Record<ModelId, ModelNote> = {
   conglomerate: {
     assumes: ['Up to five divisions, each with its own growth, EBITDA margin, capex and multiple. Sales between divisions are removed from revenue with no effect on EBITDA. One group tax rate, interest rate and net debt. Minorities take a fixed share of profit and value.'],
     doesNot: ['No profit elimination on sales between divisions, no entity-level debt or tax, no goodwill or purchase accounting, no foreign currency translation (use the Consolidation model for regional entities).', 'No dividends or share buybacks.'],
+  },
+  buyLease: {
+    assumes: ['A five-year horizon. Buying uses a loan repaid in equal instalments, with straight-line tax write-off and interest and running cost tax-deductible. Leasing has a refundable deposit and level yearly payments, all tax-deductible. Both are discounted at your cost of money.'],
+    doesNot: ['No lease end options, usage limits, penalties or return conditions. No sales tax or import duty. No financing benefit beyond the loan entered.', 'Asset value at Year 5 is a single estimate.'],
+  },
+  debtEquity: {
+    assumes: ['The loan is interest-only. New shares are sold at a discount to today\'s price. The new money earns a fixed share of its amount as operating profit, ramping over two years. One tax rate.'],
+    doesNot: ['No loan repayment, no change in share price from the announcement, no dividend policy, no cost of equity or WACC comparison, no credit rating effect.', 'Earnings per share is not value per share: it ignores the higher risk of more debt.'],
+  },
+  expandHold: {
+    assumes: ['Hold means the business keeps growing at the rate entered. The expansion is judged by what it adds on top. Tax is paid on extra profit after a straight-line write-off, with losses reducing tax. End value is an EBITDA multiple at Year 5.'],
+    doesNot: ['No financing of the spend, no competitor response, no cannibalisation of existing sales, no option to stop after the first phase.', 'One extra revenue line and one margin: no product mix.'],
   },
   allocator: {
     assumes: ['Five routes for one lump sum: rented commercial property, build and sell, joint development with a landowner, land only, and a fixed deposit. Wealth is shown after entry costs and after tax at the rates entered. Build and sell and joint development take the money out only as units sell.'],

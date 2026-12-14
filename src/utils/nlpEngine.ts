@@ -17,7 +17,7 @@ const SPECS: EntitySpec[] = [
   { entity: 'debtPct', kind: 'pct', kw: /(debt|leverage|loan[- ]to[- ](cost|value)|ltc|ltv|gearing)(?! at)/gi },
   { entity: 'interestRate', kind: 'pct', kw: /interest( rate)?|cost of debt|coupon|borrowing rate|\bat\b(?=\s*\d+(\.\d+)?\s*%)/gi },
   { entity: 'taxRate', kind: 'pct', kw: /tax( rate)?/gi },
-  { entity: 'capital', kind: 'money', kw: /to invest|\binvest(?:ing|ment)?\b|\bbudget\b|\bcorpus\b|capital (?:of|available)|funds? (?:of|available)|lump ?sum/gi },
+  { entity: 'capital', kind: 'money', kw: /costing|\bcosts\b|\braise\b|\braising\b|funding need|to invest|\binvest(?:ing|ment)?\b|\bbudget\b|\bcorpus\b|capital (?:of|available)|funds? (?:of|available)|lump ?sum/gi },
   { entity: 'wacc', kind: 'pct', kw: /wacc|discount rate|cost of capital/gi },
   { entity: 'terminalGrowth', kind: 'pct', kw: /terminal growth|perpetual(ity)? growth|long[- ]term growth/gi },
   { entity: 'capRate', kind: 'pct', kw: /cap(italisation|italization)? rate|exit yield/gi },

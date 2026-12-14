@@ -35,7 +35,8 @@ export interface StudioProps {
   onOpenCase: (id: string) => void;
 }
 
-const INDUSTRY = ['bank', 'insurance', 'oilGas', 'utility', 'retail', 'hospital', 'telecom', 'manufacturing', 'allocator', 'airline', 'pharma', 'fmcg', 'renewables'];
+const DECISION = ['allocator', 'buyLease', 'debtEquity', 'expandHold'];
+const INDUSTRY = ['bank', 'insurance', 'oilGas', 'utility', 'retail', 'hospital', 'telecom', 'manufacturing', 'airline', 'pharma', 'fmcg', 'renewables'];
 
 export function CommandStudio(p: StudioProps) {
   const { wb, setWb, prompt, setPrompt, override, setOverride } = p;
@@ -215,7 +216,7 @@ export function CommandStudio(p: StudioProps) {
               <h2 className="text-sm font-bold uppercase tracking-wider text-navy-900">Models to build</h2>
               <button className="text-xs font-medium text-navy-700 hover:underline" onClick={() => setOverride(selected.length === ENGINES.length ? null : ENGINES.map((e) => e.id))}>{selected.length === ENGINES.length ? 'Back to auto' : `Select all ${ENGINES.length} (bundle)`}</button>
             </div>
-            {[{ t: 'Corporate finance and valuation', f: (id: string) => !INDUSTRY.includes(id) }, { t: 'Industry models', f: (id: string) => INDUSTRY.includes(id) }].map((g) => (
+            {[{ t: 'Decisions: should I buy, lease, expand, borrow or invest?', f: (id: string) => DECISION.includes(id) }, { t: 'Corporate finance and valuation', f: (id: string) => !INDUSTRY.includes(id) && !DECISION.includes(id) }, { t: 'Industry models', f: (id: string) => INDUSTRY.includes(id) }].map((g) => (
               <div key={g.t} className="mb-2">
                 <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{g.t}</div>
                 <div className="flex flex-wrap gap-1.5">

@@ -15,6 +15,9 @@ import { healthChecks, worst } from '../utils/health';
 import type { LlmSettings } from '../types/models';
 import { BookMarked, Gavel } from 'lucide-react';
 import { UnitBanner } from './UnitNote';
+import { buildNarrative } from '../utils/narrative';
+import { AboutCard, DecisionCard, InputsCard, Note, ScenarioCard, ValueGroups } from './NarrativeBlocks';
+import { Printer } from 'lucide-react';
 
 const CURRENCIES: CurrencyCode[] = ['USD', 'AED', 'INR', 'EUR', 'GBP'];
 
@@ -51,6 +54,7 @@ export function Dashboard(props: {
   const r = results[Math.max(0, safeActive)];
   const model = project.models[Math.max(0, safeActive)];
   const com = commentary[r.modelId] ?? r.commentary;
+  const nar = useMemo(() => buildNarrative(project, model, undefined), [project, model]);
   const checks = useMemo(() => healthChecks(project, results), [project, results]);
   const level = worst(checks);
 
@@ -167,10 +171,14 @@ export function Dashboard(props: {
               </div>
             </section>
 
+            <AboutCard nar={nar} />
+            <InputsCard nar={nar} />
+
+            <div className="print:break-before-page"><div className="mb-2 text-sm font-bold uppercase tracking-wider text-navy-900"><span className="mr-2 rounded bg-navy-900 px-1.5 py-0.5 text-[11px] text-white">3</span>What the numbers show</div></div>
             <div className="grid gap-5 lg:grid-cols-2">
-              {r.charts.map((c) => <ChartPanel key={c.id} spec={c} />)}
+              {r.charts.map((c) => <div key={c.id} className="card overflow-hidden"><ChartPanel spec={c} /><Note text={nar.chartNotes[c.id]} title="What this chart says" /></div>)}
               <FootballField r={r} />
-              {r.sens && <SensitivityHeatmap s={r.sens} />}
+              {r.sens && <div className="card overflow-hidden"><SensitivityHeatmap s={r.sens} /><Note text={nar.sensNote ?? ''} title="What this grid says" /></div>}
             </div>
 
             <section>
@@ -178,20 +186,19 @@ export function Dashboard(props: {
               <div className="scroll-thin mb-3 flex gap-1 overflow-x-auto">
                 {r.schedules.map((s, i) => <button key={s.id} onClick={() => setSchedTab(i)} className={`chip whitespace-nowrap ${schedTab === i ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-navy-700'}`}>{s.title.length > 46 ? s.title.slice(0, 44) + '...' : s.title}</button>)}
               </div>
-              {r.schedules[Math.min(schedTab, r.schedules.length - 1)] && <ScheduleGrid key={r.modelId + schedTab} sch={r.schedules[Math.min(schedTab, r.schedules.length - 1)]} result={r} />}
+              {r.schedules[Math.min(schedTab, r.schedules.length - 1)] && (
+                <>
+                  <ScheduleGrid key={r.modelId + schedTab} sch={r.schedules[Math.min(schedTab, r.schedules.length - 1)]} result={r} />
+                  <div className="card mt-2 space-y-1 p-3 text-[13px] leading-relaxed text-slate-600">
+                    {(nar.schedNotes[r.schedules[Math.min(schedTab, r.schedules.length - 1)].id] ?? []).map((t, i) => <p key={i}>{i === 0 ? <span className="font-semibold text-navy-900">How to read this schedule. </span> : <span className="font-semibold text-navy-900">Reading: </span>}{t}</p>)}
+                  </div>
+                </>
+              )}
             </section>
 
-            <section className="card overflow-hidden">
-              <div className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-navy-900">Valuation and returns detail</div>
-              <div className="grid md:grid-cols-2">
-                {r.valuation.map((kv, i) => (
-                  <div key={kv.id} className={`flex items-center justify-between border-b border-slate-100 px-4 py-1.5 text-sm ${i % 2 ? 'bg-white' : 'bg-slate-50/50'}`}>
-                    <span className="text-slate-600">{fullForm(kv.label)}</span>
-                    <span className="font-semibold tabular-nums text-navy-900">{kpiText(kv.value, kv.fmt, r)}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
+            <ValueGroups nar={nar} />
+            <ScenarioCard nar={nar} />
+            <DecisionCard nar={nar} />
 
             <section className="grid gap-4 md:grid-cols-2">
               <div className="card p-5">

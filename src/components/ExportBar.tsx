@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, FileSpreadsheet, Loader2, Presentation } from 'lucide-react';
+import { AlertTriangle, FileSpreadsheet, Loader2, Presentation, Printer } from 'lucide-react';
 import type { Commentary, ModelId, ModelResult, ProjectState } from '../types/models';
 
 export function ExportBar({ project, results, commentary, primary }: { project: ProjectState; results: ModelResult[]; commentary: Partial<Record<ModelId, Commentary>>; primary: ModelId }) {
@@ -23,6 +23,7 @@ export function ExportBar({ project, results, commentary, primary }: { project: 
         <button className="btn-gold flex-1 sm:flex-none" disabled={busy !== null} onClick={() => run('p')}>
           {busy === 'p' ? <Loader2 size={18} className="animate-spin" /> : <Presentation size={18} />} Download Consulting Deck (.pptx)
         </button>
+        <button className="btn-ghost" onClick={() => window.print()}><Printer size={18} /> Print or save as PDF</button>
         {err && <span className="flex items-center gap-1 text-sm text-red-700"><AlertTriangle size={16} /> {err}</span>}
         <span className="ml-auto hidden text-xs text-slate-500 md:block">Files are built from the same numbers you see on screen.</span>
       </div>
