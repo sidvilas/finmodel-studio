@@ -4,6 +4,9 @@ import { money, mx, pc } from '../utils/format';
 
 const fields: FieldDef[] = [
   { key: 'ebitda', label: 'Forward (NTM) EBITDA', group: 'Valuation', fmt: 'cur', def: 120, entity: 'ebitda' },
+  { key: 'basis', label: 'Valuation basis: 0 = peer EBITDA multiple, 1 = peer revenue multiple (use 1 for loss-making companies)', group: 'Valuation', fmt: 'int', def: 0 },
+  { key: 'revenue', label: 'Forward (NTM) revenue, used when the basis is 1', group: 'Valuation', fmt: 'cur', def: 1000, entity: 'revenue' },
+  { key: 'revMultiple', label: 'Peer EV / revenue multiple, used when the basis is 1', group: 'Valuation', fmt: 'x', def: 6, sc: { bear: -1, bull: 0.75, mode: 'add' } },
   { key: 'peerMultiple', label: 'Peer EV / EBITDA multiple', group: 'Valuation', fmt: 'x', def: 12, entity: 'peerMultiple', sc: { bear: -2, bull: 1.5, mode: 'add' } },
   { key: 'discount', label: 'IPO discount', group: 'Valuation', fmt: 'pct', def: 0.15, entity: 'ipoDiscount', sc: { bear: 0.05, bull: -0.03, mode: 'add' } },
   { key: 'netDebt', label: 'Pre-IPO net debt', group: 'Capital structure', fmt: 'cur', def: 150, entity: 'netDebt' },
@@ -27,7 +30,11 @@ export const ipo: EngineDef = {
   fields,
   datasets: [],
   build(p, _d, ctx) {
-    const fairEV = p.ebitda * p.peerMultiple;
+    const rb = p.basis === 1;
+    const base = rb ? p.revenue : p.ebitda;
+    const mult = rb ? p.revMultiple : p.peerMultiple;
+    const mname = rb ? 'revenue' : 'EBITDA';
+    const fairEV = base * mult;
     const fairEq = fairEV - p.netDebt;
     const offerEq = fairEq * (1 - p.discount);
     const priceMid = offerEq / p.preShares;
@@ -51,7 +58,7 @@ export const ipo: EngineDef = {
       A.mcap[i] = price * A.postShares[i];
       A.pfNetDebt[i] = p.netDebt - A.netProceeds[i];
       A.ev[i] = A.mcap[i] + A.pfNetDebt[i];
-      A.evEbitda[i] = A.ev[i] / p.ebitda;
+      A.evEbitda[i] = A.ev[i] / base;
       A.dilution[i] = A.newShares[i] / A.postShares[i];
       A.float[i] = (A.newShares[i] + A.secShares[i]) / A.postShares[i];
       A.day1[i] = A.mcap[i] * (1 + p.pop);
@@ -78,7 +85,7 @@ export const ipo: EngineDef = {
           R('mcap', 'Post-money market capitalisation', A.mcap, 'cur', { bold: true, f: '{price}*{postShares}' }),
           R('pfNetDebt', 'Pro forma net debt', A.pfNetDebt, 'cur', { f: '{p.netDebt}-{netProceeds}' }),
           R('ev', 'Post-IPO enterprise value', A.ev, 'cur', { f: '{mcap}+{pfNetDebt}' }),
-          R('evEbitda', 'Post-IPO EV / forward EBITDA', A.evEbitda, 'x', { f: '{ev}/{p.ebitda}' }),
+          R('evEbitda', `Post-IPO EV / forward ${mname}`, A.evEbitda, 'x', { f: rb ? '{ev}/{p.revenue}' : '{ev}/{p.ebitda}' }),
           R('dilution', 'Dilution to existing holders (primary)', A.dilution, 'pct', { f: '{newShares}/{postShares}' }),
           R('float', 'Free float', A.float, 'pct', { f: '({newShares}+{secShares})/{postShares}' }),
           R('day1', 'Market cap after assumed first-day move', A.day1, 'cur', { f: '{mcap}*(1+{p.pop})' }),
@@ -86,29 +93,29 @@ export const ipo: EngineDef = {
       },
     ];
     const valuation = [
-      K('fairEV', 'Fair enterprise value at peer multiple', fairEV, 'cur', '{p.ebitda}*{p.peerMultiple}', 'Valuation'),
+      K('fairEV', 'Fair enterprise value at peer multiple', fairEV, 'cur', 'IF({p.basis}=1,{p.revenue}*{p.revMultiple},{p.ebitda}*{p.peerMultiple})', 'Valuation'),
       K('fairEq', 'Fair equity value (pre-money, before discount)', fairEq, 'cur', '{kv.fairEV}-{p.netDebt}', 'Valuation'),
       K('offerEq', 'Pre-money equity value at IPO discount', offerEq, 'cur', '{kv.fairEq}*(1-{p.discount})', 'Valuation'),
       K('priceMid', 'Mid-point offer price', priceMid, 'price', '{kv.offerEq}/{p.preShares}', 'Valuation'),
       K('discAmt', 'Value left on the table to investors (discount)', fairEq - offerEq, 'cur', '{kv.fairEq}-{kv.offerEq}', 'Valuation'),
     ];
-    const priceOf = (over: Record<string, number>) => ((p.ebitda * (over.peerMultiple ?? p.peerMultiple) - p.netDebt) * (1 - (over.discount ?? p.discount))) / p.preShares;
+    const priceOf = (over: Record<string, number>) => ((base * (over.m ?? mult) - p.netDebt) * (1 - (over.discount ?? p.discount))) / p.preShares;
     const sens = ctx.noSens
       ? undefined
       : sensGrid({
           title: 'Mid-point offer price: IPO discount vs peer multiple',
           rowLabel: 'IPO discount',
-          colLabel: 'Peer EV / EBITDA',
+          colLabel: rb ? 'Peer EV / revenue' : 'Peer EV / EBITDA',
           rowVals: around(p.discount, 0.05),
-          colVals: around(p.peerMultiple, 1),
+          colVals: around(mult, rb ? 1 : 1),
           rowFmt: 'pct',
           colFmt: 'x',
           fmt: 'price',
-          f: '(({p.ebitda}*{c}-{p.netDebt})*(1-{r}))/{p.preShares}',
-          eval: (r, c) => priceOf({ discount: r, peerMultiple: c }),
+          f: '((IF({p.basis}=1,{p.revenue},{p.ebitda})*{c}-{p.netDebt})*(1-{r}))/{p.preShares}',
+          eval: (r, c) => priceOf({ discount: r, m: c }),
         });
     const football = [
-      { label: 'Peer multiple ±1.0x (fair EV)', low: p.ebitda * (p.peerMultiple - 1), high: p.ebitda * (p.peerMultiple + 1), mid: fairEV },
+      { label: 'Peer multiple ±1.0x (fair EV)', low: base * (mult - 1), high: base * (mult + 1), mid: fairEV },
       { label: 'Offer price range (post-money EV)', low: A.ev[0], high: A.ev[2], mid: A.ev[1] },
       { label: 'Assumed first-day trading (EV)', low: A.day1[0] + A.pfNetDebt[0], high: A.day1[2] + A.pfNetDebt[2], mid: A.day1[1] + A.pfNetDebt[1] },
     ];
@@ -120,7 +127,7 @@ export const ipo: EngineDef = {
         KP('Net primary proceeds', A.netProceeds[1], 'cur', '{netProceeds@1}'),
         KP('Dilution to existing holders', A.dilution[1], 'pct', '{dilution@1}'),
         KP('Free float', A.float[1], 'pct', '{float@1}'),
-        KP('Post-IPO EV / EBITDA', A.evEbitda[1], 'x', '{evEbitda@1}'),
+        KP(`Post-IPO EV / ${mname}`, A.evEbitda[1], 'x', '{evEbitda@1}'),
       ],
       schedules,
       valuation,
@@ -144,9 +151,9 @@ export const ipo: EngineDef = {
       ],
       commentary: {
         headline: `A ${cur} ${priceMid.toFixed(2)} mid-point price values the company at ${money(A.mcap[1], cur)} post-money and raises ${money(A.netProceeds[1], cur)} net`,
-        situation: `Peers trade at ${mx(p.peerMultiple)} forward EBITDA, which on ${money(p.ebitda, cur)} EBITDA implies ${money(fairEV, cur)} EV and ${money(fairEq, cur)} of pre-money equity.`,
+        situation: `Peers trade at ${mx(mult)} forward ${mname}, which on ${money(base, cur)} of ${mname} implies ${money(fairEV, cur)} EV and ${money(fairEq, cur)} of pre-money equity.`,
         complication: `A ${pc(p.discount, 0)} IPO discount, ${pc(p.feePct, 1)} underwriting spread and ${pc(A.dilution[1])} primary dilution reduce what existing holders keep.`,
-        resolution: `Pricing at ${cur} ${priceMid.toFixed(2)} lifts proceeds to ${money(A.netProceeds[1], cur)} net, takes free float to ${pc(A.float[1])} and leaves the company at ${mx(A.evEbitda[1])} post-IPO EV/EBITDA.`,
+        resolution: `Pricing at ${cur} ${priceMid.toFixed(2)} lifts proceeds to ${money(A.netProceeds[1], cur)} net, takes free float to ${pc(A.float[1])} and leaves the company at ${mx(A.evEbitda[1])} post-IPO EV / ${mname}.`,
         recommendations: [
           { title: 'Price to leave room for the aftermarket', detail: `The ${pc(p.discount, 0)} discount leaves ${money(fairEq - offerEq, cur)} for new investors.` },
           { title: 'Balance primary and secondary', detail: `Primary ${money(A.totPrimary[1], cur)} funds growth; secondary of ${money(A.secGross[1], cur)} provides liquidity.` },

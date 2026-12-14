@@ -6,6 +6,7 @@ import { buildProject, enhanceWithLlm, llmEnabled, loadLlmSettings, parsePrompt,
 import { CommandStudio } from './components/CommandStudio';
 import { Dashboard } from './components/Dashboard';
 import { SettingsDrawer } from './components/SettingsDrawer';
+import { CASES, buildCase } from './utils/cases';
 
 export default function App() {
   const [stage, setStage] = useState<'studio' | 'dash'>('studio');
@@ -59,11 +60,18 @@ export default function App() {
     } finally { setBusy(false); }
   };
 
+  const openCase = (id: string) => {
+    const c = CASES.find((x) => x.id === id);
+    if (!c) return;
+    const proj = buildCase(c);
+    setProject(proj); setCommentary({}); setNotes([`Case loaded: ${c.title}. Open Hub, Case notes for the story, sources and limits.`]); setStage('dash');
+  };
+
   return (
     <div className="min-h-full">
       {stage === 'studio' && <button className="fixed right-4 top-4 z-30 rounded-full border border-slate-200 bg-white p-2 text-slate-500 shadow-sm hover:text-navy-900" aria-label="Settings" onClick={() => setSettingsOpen(true)}><Settings size={18} /></button>}
       {stage === 'studio' || !project ? (
-        <CommandStudio wb={wb} setWb={setWb} prompt={prompt} setPrompt={setPrompt} override={override} setOverride={setOverride} llm={llm} openSettings={() => setSettingsOpen(true)} busy={busy} error={error} onGenerate={generate} />
+        <CommandStudio wb={wb} setWb={setWb} prompt={prompt} setPrompt={setPrompt} override={override} setOverride={setOverride} llm={llm} openSettings={() => setSettingsOpen(true)} busy={busy} error={error} onGenerate={generate} onOpenCase={openCase} />
       ) : (
         <Dashboard project={project} setProject={setProject} commentary={commentary} notes={notes} aiBusy={aiBusy} aiOn={llmEnabled(llm)} llm={llm} openSettings={() => setSettingsOpen(true)} onRewrite={() => projectRef.current && void rewrite(projectRef.current, llm)} onBack={() => setStage('studio')} />
       )}

@@ -1,0 +1,102 @@
+import type { FieldDef } from '../../types/models';
+import { industryEngine } from '../factory';
+import { m0, mk, n1, pc1 } from './util';
+
+const fields: FieldDef[] = [
+  { key: 'mw0', label: 'Operating capacity at the start (MW)', group: 'Capacity', fmt: 'int', def: 1000 },
+  { key: 'addMw', label: 'Capacity added per year (MW)', group: 'Capacity', fmt: 'int', def: 300, sc: { bear: -0.3, bull: 0.2, mode: 'mul' } },
+  { key: 'cuf', label: 'Capacity utilisation factor, CUF (share of hours at full output)', group: 'Output', fmt: 'pct', def: 0.25, sc: { bear: -0.03, bull: 0.02, mode: 'add' } },
+  { key: 'deg', label: 'Output loss per year from ageing', group: 'Output', fmt: 'pct', def: 0.005 },
+  { key: 'tar0', label: 'Tariff per kWh (currency)', group: 'Price', fmt: 'num', def: 3, sc: { bear: -0.1, bull: 0.05, mode: 'mul' } },
+  { key: 'tarG', label: 'Tariff change per year', group: 'Price', fmt: 'pct', def: 0 },
+  { key: 'opx', label: 'Operating cost per MW per year', group: 'Cost', fmt: 'cur', def: 1.2 },
+  { key: 'opxG', label: 'Operating cost growth per year', group: 'Cost', fmt: 'pct', def: 0.04 },
+  { key: 'capMw', label: 'Build cost per MW', group: 'Investment', fmt: 'cur', def: 45, sc: { bear: 0.1, bull: -0.05, mode: 'mul' } },
+  { key: 'life', label: 'Asset life (years), for depreciation', group: 'Investment', fmt: 'int', def: 25 },
+  { key: 'nd0', label: 'Net debt (opening)', group: 'Financing', fmt: 'cur', def: 30000, entity: 'netDebt' },
+  { key: 'int', label: 'Interest rate on net debt', group: 'Financing', fmt: 'pct', def: 0.095 },
+  { key: 'tax', label: 'Tax rate', group: 'Financing', fmt: 'pct', def: 0.25, entity: 'taxRate' },
+  { key: 'evm', label: 'Valuation: EV / EBITDA multiple on Year 1', group: 'Valuation', fmt: 'x', def: 10, entity: 'peerMultiple' },
+];
+
+export const renewables = industryEngine({
+  id: 'renewables', label: 'Renewable Power Producer: MW, CUF and Tariff', short: 'Renewables',
+  description: 'Installed MW, capacity utilisation, tariff and build cost per MW driving generation, revenue, EBITDA, interest cover and value for a solar or wind power producer.',
+  keywords: [[/renewable|solar|wind farm|wind power|\bcuf\b|capacity utili[sz]ation factor|\bmw\b capacity|independent power producer|\bipp\b|ppa tariff|green energy/g, 3.5]],
+  fields,
+  scheds: [
+    { id: 'op', title: 'Capacity, Generation and Revenue', rows: [
+      { id: 'yr', label: 'Year', fmt: 'int', f0: '0', f: '{yr[-1]}+1' },
+      { id: 'mw', label: 'Capacity at year end (MW)', fmt: 'int', bold: true, f0: '{p.mw0}', f: '{mw[-1]}+{p.addMw}' },
+      { id: 'avg', label: 'Average capacity in the year (MW)', fmt: 'num', f0: '{mw}', f: '({mw}+{mw[-1]})/2' },
+      { id: 'gen', label: 'Generation (GWh)', fmt: 'num', f: '{avg}*8.76*{p.cuf}*(1-{p.deg})^{yr}' },
+      { id: 'tar', label: 'Tariff per kWh (currency)', fmt: 'num', f0: '{p.tar0}', f: '{tar[-1]}*(1+{p.tarG})' },
+      { id: 'rev', label: 'Revenue', fmt: 'cur', bold: true, f: '{gen}*{tar}' },
+    ] },
+    { id: 'pl', title: 'Profit and Cash Flow', rows: [
+      { id: 'opxU', label: 'Operating cost per MW', fmt: 'num', f0: '{p.opx}', f: '{opxU[-1]}*(1+{p.opxG})' },
+      { id: 'opx', label: 'Operating cost', fmt: 'cur', f: '{avg}*{opxU}' },
+      { id: 'ebitda', label: 'EBITDA', fmt: 'cur', bold: true, f: '{rev}-{opx}' },
+      { id: 'da', label: 'Depreciation', fmt: 'cur', f: '{avg}*{p.capMw}/{p.life}' },
+      { id: 'ebit', label: 'Operating profit (EBIT)', fmt: 'cur', f: '{ebitda}-{da}' },
+      { id: 'int', label: 'Interest on opening net debt', fmt: 'cur', f0: null, f: '{nd[-1]}*{p.int}' },
+      { id: 'pbt', label: 'Profit before tax', fmt: 'cur', f0: null, f: '{ebit}-{int}' },
+      { id: 'tax', label: 'Tax', fmt: 'cur', f0: null, f: 'MAX(0,{pbt})*{p.tax}' },
+      { id: 'ni', label: 'Net income', fmt: 'cur', bold: true, f0: null, f: '{pbt}-{tax}' },
+      { id: 'capex', label: 'Capex on new capacity', fmt: 'cur', f0: null, f: '{p.addMw}*{p.capMw}' },
+      { id: 'cfd', label: 'Cash flow after interest, tax and capex (working capital ignored)', fmt: 'cur', bold: true, f0: null, f: '{ebitda}-{tax}-{capex}-{int}' },
+      { id: 'nd', label: 'Net debt (negative = net cash)', fmt: 'cur', bold: true, f0: '{p.nd0}', f: '{nd[-1]}-{cfd}' },
+    ] },
+    { id: 'unit', title: 'Unit Economics and Cover', rows: [
+      { id: 'em', label: 'EBITDA margin', fmt: 'pct', bold: true, f: '{ebitda}/{rev}' },
+      { id: 'ebm', label: 'EBITDA per average MW', fmt: 'num', f: '{ebitda}/{avg}' },
+      { id: 'pb', label: 'Payback on new capacity (years)', fmt: 'num', f: '{p.capMw}/{ebm}' },
+      { id: 'icr', label: 'Interest cover (EBITDA / interest)', fmt: 'x', f0: null, f: '{ebitda}/{int}' },
+      { id: 'lev', label: 'Net debt / EBITDA', fmt: 'x', f: '{nd}/{ebitda}' },
+    ] },
+  ],
+  kvs: [
+    { id: 'revG', label: 'Revenue growth per year (Year 0 to Year 5)', fmt: 'pct', f: '({rev@last}/{rev@0})^(1/5)-1', group: 'Growth' },
+    { id: 'em5', label: 'EBITDA margin in Year 5', fmt: 'pct', f: '{em@last}', group: 'Profit' },
+    { id: 'ebm1', label: 'EBITDA per MW in Year 1', fmt: 'num', f: '{ebm@1}', group: 'Profit' },
+    { id: 'pb1', label: 'Payback on new capacity in Year 1 (years)', fmt: 'num', f: '{pb@1}', group: 'Profit' },
+    { id: 'ebitda5', label: 'EBITDA in Year 5', fmt: 'cur', f: '{ebitda@last}', group: 'Profit' },
+    { id: 'icr5', label: 'Interest cover in Year 5', fmt: 'x', f: '{icr@last}', group: 'Cash' },
+    { id: 'cfCum', label: 'Total cash flow after interest, tax and capex, Years 1 to 5', fmt: 'cur', f: 'SUM({cfd:1..last})', group: 'Cash' },
+    { id: 'lev5', label: 'Net debt / EBITDA in Year 5', fmt: 'x', f: '{lev@last}', group: 'Cash' },
+    { id: 'ev', label: 'Enterprise value (multiple x Year 1 EBITDA)', fmt: 'cur', f: '{p.evm}*{ebitda@1}', group: 'Valuation' },
+    { id: 'eqv', label: 'Equity value (enterprise value less opening net debt)', fmt: 'cur', f: '{kv.ev}-{nd@0}', group: 'Valuation' },
+    { id: 'ndChk', label: 'Net debt roll-forward difference (must be zero)', fmt: 'cur', f: 'ROUND({nd@last}-({nd@0}-SUM({cfd:1..last})),6)', group: 'Integrity' },
+  ],
+  kpis: [
+    { label: 'Revenue growth per year', kv: 'revG' },
+    { label: 'EBITDA margin, Year 5', kv: 'em5' },
+    { label: 'Payback on new capacity (years)', kv: 'pb1' },
+    { label: 'Interest cover, Year 5', kv: 'icr5' },
+    { label: 'Net debt / EBITDA, Year 5', kv: 'lev5' },
+    { label: 'Enterprise value', kv: 'ev' },
+  ],
+  charts: [
+    { id: 'rev', title: 'Revenue and capacity', kind: 'combo', fmt: 'cur', secondaryFmt: 'int', series: [{ name: 'Revenue', row: 'rev', type: 'bar' }, { name: 'MW', row: 'mw', type: 'line', secondary: true }] },
+    { id: 'icr', title: 'Interest cover and leverage', kind: 'line', fmt: 'x', series: [{ name: 'Interest cover', row: 'icr' }, { name: 'Net debt / EBITDA', row: 'lev' }] },
+    { id: 'nd', title: 'Net debt', kind: 'area', fmt: 'cur', series: [{ name: 'Net debt', row: 'nd' }] },
+  ],
+  sens: { title: 'EBITDA in Year 5: tariff vs capacity utilisation factor', rowLabel: 'Tariff per kWh', rowKey: 'tar0', rowStep: 0.25, rowFmt: 'num', colLabel: 'Capacity utilisation factor', colKey: 'cuf', colVals: (p) => [-0.04, -0.02, 0, 0.02, 0.04].map((d) => Math.max(0.05, p.cuf + d)), colFmt: 'pct', kv: 'ebitda5', fmt: 'cur' },
+  text: ({ p, V, cur }) => mk({
+    headline: `Revenue grows ${pc1(V.revG)} a year as capacity rises from ${n1(p.mw0)} MW; new capacity pays back in ${n1(V.pb1)} years`,
+    situation: `The company adds ${n1(p.addMw)} MW a year at ${m0(p.capMw, cur)} a MW, running at ${pc1(p.cuf)} utilisation.`,
+    complication: `Debt rises with every build. Interest cover is ${V.icr5.toFixed(1)}x in Year 5 and net debt / EBITDA is ${V.lev5.toFixed(1)}x.`,
+    resolution: `At ${n1(p.evm)}x Year 1 EBITDA the enterprise value is ${m0(V.ev, cur)}.`,
+    recommendations: [
+      { title: 'Lock the tariff before building', detail: 'The grid shows how much EBITDA depends on tariff and utilisation, the two things you cannot change after commissioning.' },
+      { title: 'Pace the build to the cover ratio', detail: 'Slow additions if interest cover falls toward the lender covenant.' },
+      { title: 'Check build cost per MW', detail: 'Build cost sets the payback. Raise it 10% to see the effect.' },
+    ],
+    risks: [
+      { risk: 'Output below the plan', mitigant: 'Utilisation changes with weather. The Bear case lowers it 3 points.' },
+      { risk: 'Curtailment and grid delays are not modelled', mitigant: 'Lower CUF to reflect them.' },
+      { risk: 'Tax holidays and incentives are ignored', mitigant: 'Many regimes give a tax holiday. Lower the tax rate to approximate.' },
+    ],
+  }),
+  deck: { projTitle: 'Capacity, revenue and profit', rows: ['mw', 'gen', 'rev', 'ebitda', 'cfd', 'nd'], cashTitle: 'Unit economics and cover', coverage: ['ebm1', 'pb1', 'icr5', 'lev5'], valuationTitle: 'EBITDA in Year 5: tariff vs utilisation' },
+});

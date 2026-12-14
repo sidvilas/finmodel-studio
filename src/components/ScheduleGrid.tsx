@@ -3,6 +3,7 @@ import type { ModelResult, Schedule } from '../types/models';
 import { explain } from '../utils/trace';
 import { fullForm } from '../utils/glossary';
 import { fmtVal } from '../utils/format';
+import { unitWord } from './UnitNote';
 
 const hasFormula = (f: unknown, c: number, from?: number): boolean => {
   if (typeof f === 'function') return (f as (c: number) => string | null)(c) !== null;
@@ -16,7 +17,7 @@ export function ScheduleGrid({ sch, result }: { sch: Schedule; result: ModelResu
   const sel = pick ? (() => { const row = sch.rows[pick.ri]; const t = row ? tplAt(row.f, pick.c, row.fFrom) : null; return row && t ? { row, ...explain(t, result, sch.id), col: sch.columns[pick.c] } : null; })() : null;
   return (
     <div className="card overflow-hidden">
-      <div className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-navy-900">{sch.title}</div>
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-navy-900"><span>{sch.title}</span><span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-medium text-sky-800">{result.currency} {unitWord(result.unit)}</span></div>
       <div className="scroll-thin max-h-[480px] overflow-auto">
         <table className="min-w-full border-separate border-spacing-0 text-sm tabular-nums">
           <thead>

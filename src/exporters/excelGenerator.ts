@@ -1,3 +1,4 @@
+import { unitLine } from '../utils/format';
 import ExcelJS from 'exceljs';
 import type { Commentary, Fmt, ModelId, ModelResult, ModelState, ProjectState, ScenarioKey, Schedule } from '../types/models';
 import { ENGINE_MAP, SCENARIO_LABEL, effectiveParams, runAllScenarios } from '../engines';
@@ -593,7 +594,13 @@ function addDocSheets(wb: ExcelJS.Workbook, project: ProjectState, results: Mode
   kv('Prepared for', `${project.client}, ${today}`);
   kv('Models in this file', results.map((x) => x.title).join('; '));
   kv('Scenario selected', SCENARIO_LABEL[project.scenario] + '. Change it on the Executive Summary: every live figure follows.');
-  kv('Reporting currency', `${project.currency}. Amounts are in ${results[0]?.unit === 'm' ? 'millions' : results[0]?.unit === 'k' ? 'thousands' : 'units'} as stated on each sheet.`);
+  kv('Reporting currency and units', unitLine(project.currency, results[0]?.unit ?? 'm'));
+  if (project.caseInfo) {
+    const ci = project.caseInfo;
+    kv('Case', `${ci.title} (${ci.kind}, figures as of ${ci.asOf}). ${ci.story}`);
+    for (const f of ci.facts) kv(`Fact: ${f.label}`, `${f.value}  [Source: ${f.source}]`);
+    for (const c of ci.caveats) kv('Limit of this case', c);
+  }
   kv('Accounting framework', `${fw.name}. It drives the bridge on the "Accounting & Rules" sheet. It does not change the core calculations.`);
   kv('Software version', `${APP_NAME} ${APP_VERSION}, model library ${ENGINE_LIBRARY_VERSION}`);
   kv('Run fingerprint', `${fp}. A code built from every input, scenario, currency and version. Two files with the same fingerprint give the same numbers, always.`);

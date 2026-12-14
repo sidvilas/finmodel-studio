@@ -13,7 +13,8 @@ import { fullForm } from '../utils/glossary';
 import { fingerprint } from '../utils/meta';
 import { healthChecks, worst } from '../utils/health';
 import type { LlmSettings } from '../types/models';
-import { Gavel } from 'lucide-react';
+import { BookMarked, Gavel } from 'lucide-react';
+import { UnitBanner } from './UnitNote';
 
 const CURRENCIES: CurrencyCode[] = ['USD', 'AED', 'INR', 'EUR', 'GBP'];
 
@@ -42,7 +43,7 @@ export function Dashboard(props: {
   const [drawer, setDrawer] = useState(false);
   const [hub, setHub] = useState(false);
   const [targetCcy, setTargetCcy] = useState<CurrencyCode | undefined>(undefined);
-  const [hubTab, setHubTab] = useState<'assume' | 'currency' | 'rules' | 'checks'>('assume');
+  const [hubTab, setHubTab] = useState<'assume' | 'currency' | 'rules' | 'checks' | 'case'>('assume');
   const [schedTab, setSchedTab] = useState(0);
   const safeActive = Math.min(active, project.models.length - 1);
 
@@ -111,6 +112,10 @@ export function Dashboard(props: {
             <span className="font-semibold">{checks.filter((c) => c.level === 'fail').length} failed, {checks.filter((c) => c.level === 'warn').length} to review.</span> <span className="truncate">{checks.find((c) => c.level !== 'ok')?.msg}</span> <span className="ml-auto shrink-0 underline">Open checks</span>
           </button>
         )}
+        {project.caseInfo && (
+          <button onClick={() => { setHubTab('case'); setHub(true); }} className="flex w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-left text-sm text-emerald-900"><BookMarked size={16} className="shrink-0" /><span className="truncate"><b>Case:</b> {project.caseInfo.title}. {project.caseInfo.kind}, figures as of {project.caseInfo.asOf}.</span><span className="ml-auto shrink-0 underline">Story, sources and limits</span></button>
+        )}
+        {active !== -1 && <UnitBanner currency={project.currency} unit={r.unit} />}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400"><span>Run fingerprint <span className="font-mono text-slate-500">{fingerprint(project)}</span></span><span>Framework {project.framework ?? 'IFRS'}</span><span>Rates as of {project.fxAsOf ?? 'default'}</span></div>
         {props.notes.length > 0 && (
           <div className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">{props.notes.join(' ')}</div>

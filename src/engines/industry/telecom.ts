@@ -1,0 +1,101 @@
+import type { FieldDef } from '../../types/models';
+import { industryEngine } from '../factory';
+import { m0, mk, n1, pc1 } from './util';
+
+const fields: FieldDef[] = [
+  { key: 'subs0', label: 'Subscribers at the start (millions)', group: 'Customers', fmt: 'num', def: 150 },
+  { key: 'subG', label: 'Subscriber growth per year', group: 'Customers', fmt: 'pct', def: 0.03, sc: { bear: -0.02, bull: 0.01, mode: 'add' } },
+  { key: 'arpu0', label: 'Average revenue per user per month, ARPU (currency)', group: 'Customers', fmt: 'num', def: 175 },
+  { key: 'arpuG', label: 'ARPU growth per year', group: 'Customers', fmt: 'pct', def: 0.06, sc: { bear: -0.03, bull: 0.01, mode: 'add' } },
+  { key: 'netw', label: 'Network operating cost (% of revenue)', group: 'Cost', fmt: 'pct', def: 0.24 },
+  { key: 'sm', label: 'Sales, marketing and support (% of revenue)', group: 'Cost', fmt: 'pct', def: 0.09 },
+  { key: 'gna', label: 'General and administrative cost (% of revenue)', group: 'Cost', fmt: 'pct', def: 0.17, sc: { bear: 0.01, bull: -0.005, mode: 'add' } },
+  { key: 'capexP', label: 'Network capex (% of revenue)', group: 'Investment', fmt: 'pct', def: 0.18 },
+  { key: 'spec', label: 'Spectrum payments per year', group: 'Investment', fmt: 'cur', def: 25000 },
+  { key: 'daP', label: 'Depreciation and amortisation (% of revenue)', group: 'Investment', fmt: 'pct', def: 0.22 },
+  { key: 'nd0', label: 'Net debt (opening)', group: 'Financing', fmt: 'cur', def: 400000, entity: 'netDebt' },
+  { key: 'int', label: 'Interest rate on net debt', group: 'Financing', fmt: 'pct', def: 0.09 },
+  { key: 'tax', label: 'Tax rate', group: 'Financing', fmt: 'pct', def: 0.25, entity: 'taxRate' },
+  { key: 'evm', label: 'Valuation: EV / EBITDA multiple on Year 1', group: 'Valuation', fmt: 'x', def: 8, entity: 'peerMultiple' },
+];
+
+export const telecom = industryEngine({
+  id: 'telecom', label: 'Telecom Operator: Subscribers, ARPU and Spectrum', short: 'Telecom',
+  description: 'Subscribers and average revenue per user driving revenue, EBITDA margin, capex and spectrum payments, free cash flow and leverage.',
+  keywords: [[/telecom|telco|mobile operator|\barpu\b|spectrum|subscribers?|churn rate|5g rollout|tower/g, 3.5]],
+  fields,
+  scheds: [
+    { id: 'rev', title: 'Customers and Revenue', rows: [
+      { id: 'subs', label: 'Subscribers (millions)', fmt: 'num', bold: true, f0: '{p.subs0}', f: '{subs[-1]}*(1+{p.subG})' },
+      { id: 'avgS', label: 'Average subscribers (millions)', fmt: 'num', f0: '{subs}', f: '({subs}+{subs[-1]})/2' },
+      { id: 'arpu', label: 'ARPU per month', fmt: 'num', f0: '{p.arpu0}', f: '{arpu[-1]}*(1+{p.arpuG})' },
+      { id: 'rev', label: 'Revenue (average subscribers x ARPU x 12)', fmt: 'cur', bold: true, f: '{avgS}*{arpu}*12' },
+    ] },
+    { id: 'pl', title: 'Profit and Cash Flow', rows: [
+      { id: 'netw', label: 'Network operating cost', fmt: 'cur', f: '{rev}*{p.netw}' },
+      { id: 'sm', label: 'Sales, marketing and support', fmt: 'cur', f: '{rev}*{p.sm}' },
+      { id: 'gna', label: 'General and administrative cost', fmt: 'cur', f: '{rev}*{p.gna}' },
+      { id: 'ebitda', label: 'EBITDA', fmt: 'cur', bold: true, f: '{rev}-{netw}-{sm}-{gna}' },
+      { id: 'da', label: 'Depreciation and amortisation', fmt: 'cur', f: '{rev}*{p.daP}' },
+      { id: 'ebit', label: 'Operating profit (EBIT)', fmt: 'cur', f: '{ebitda}-{da}' },
+      { id: 'int', label: 'Interest on opening net debt', fmt: 'cur', f0: null, f: '{nd[-1]}*{p.int}' },
+      { id: 'pbt', label: 'Profit before tax', fmt: 'cur', f0: null, f: '{ebit}-{int}' },
+      { id: 'tax', label: 'Tax', fmt: 'cur', f0: null, f: 'MAX(0,{pbt})*{p.tax}' },
+      { id: 'ni', label: 'Net income', fmt: 'cur', bold: true, f0: null, f: '{pbt}-{tax}' },
+      { id: 'capex', label: 'Network capex', fmt: 'cur', f0: null, f: '{rev}*{p.capexP}' },
+      { id: 'spec', label: 'Spectrum payments', fmt: 'cur', f0: null, f: '{p.spec}' },
+      { id: 'fcf', label: 'Free cash flow after interest, tax, capex and spectrum', fmt: 'cur', bold: true, f0: null, f: '{ebitda}-{tax}-{capex}-{spec}-{int}' },
+      { id: 'nd', label: 'Net debt', fmt: 'cur', bold: true, f0: '{p.nd0}', f: '{nd[-1]}-{fcf}' },
+    ] },
+    { id: 'ratio', title: 'Margins and Leverage', rows: [
+      { id: 'em', label: 'EBITDA margin', fmt: 'pct', bold: true, f: '{ebitda}/{rev}' },
+      { id: 'ci', label: 'Capex intensity (capex + spectrum) / revenue', fmt: 'pct', f0: null, f: '({capex}+{spec})/{rev}' },
+      { id: 'lev', label: 'Net debt / EBITDA', fmt: 'x', f: '{nd}/{ebitda}' },
+      { id: 'icr', label: 'EBITDA / interest', fmt: 'x', f0: null, f: '{ebitda}/{int}' },
+    ] },
+  ],
+  kvs: [
+    { id: 'revG', label: 'Revenue growth per year (Year 0 to Year 5)', fmt: 'pct', f: '({rev@last}/{rev@0})^(1/5)-1', group: 'Growth' },
+    { id: 'em5', label: 'EBITDA margin in Year 5', fmt: 'pct', f: '{em@last}', group: 'Profit' },
+    { id: 'ebitda5', label: 'EBITDA in Year 5', fmt: 'cur', f: '{ebitda@last}', group: 'Profit' },
+    { id: 'arpu5', label: 'ARPU in Year 5', fmt: 'num', f: '{arpu@last}', group: 'Profit' },
+    { id: 'fcfCum', label: 'Total free cash flow, Years 1 to 5', fmt: 'cur', f: 'SUM({fcf:1..last})', group: 'Cash' },
+    { id: 'lev0', label: 'Net debt / EBITDA at the start', fmt: 'x', f: '{lev@0}', group: 'Leverage' },
+    { id: 'lev5', label: 'Net debt / EBITDA in Year 5', fmt: 'x', f: '{lev@last}', group: 'Leverage' },
+    { id: 'icrLo', label: 'Lowest EBITDA / interest', fmt: 'x', f: 'MIN({icr:1..last})', group: 'Leverage' },
+    { id: 'ev', label: 'Enterprise value (multiple x Year 1 EBITDA)', fmt: 'cur', f: '{p.evm}*{ebitda@1}', group: 'Valuation' },
+    { id: 'eqv', label: 'Equity value (enterprise value less opening net debt)', fmt: 'cur', f: '{kv.ev}-{nd@0}', group: 'Valuation' },
+    { id: 'ndChk', label: 'Net debt roll-forward difference (must be zero)', fmt: 'cur', f: 'ROUND({nd@last}-({nd@0}-SUM({fcf:1..last})),6)', group: 'Integrity' },
+  ],
+  kpis: [
+    { label: 'Revenue growth per year', kv: 'revG' },
+    { label: 'EBITDA margin, Year 5', kv: 'em5' },
+    { label: 'ARPU, Year 5', kv: 'arpu5' },
+    { label: 'Free cash flow, Years 1 to 5', kv: 'fcfCum' },
+    { label: 'Net debt / EBITDA, Year 5', kv: 'lev5' },
+    { label: 'Enterprise value', kv: 'ev' },
+  ],
+  charts: [
+    { id: 'rev', title: 'Revenue and ARPU', kind: 'combo', fmt: 'cur', secondaryFmt: 'num', series: [{ name: 'Revenue', row: 'rev', type: 'bar' }, { name: 'ARPU per month', row: 'arpu', type: 'line', secondary: true }] },
+    { id: 'lev', title: 'Net debt / EBITDA', kind: 'line', fmt: 'x', series: [{ name: 'Net debt / EBITDA', row: 'lev' }] },
+    { id: 'fcf', title: 'EBITDA and free cash flow', kind: 'bar', fmt: 'cur', from: 1, series: [{ name: 'EBITDA', row: 'ebitda' }, { name: 'Free cash flow', row: 'fcf' }] },
+  ],
+  sens: { title: 'Net debt / EBITDA in Year 5: ARPU growth vs subscriber growth', rowLabel: 'ARPU growth', colLabel: 'Subscriber growth', rowKey: 'arpuG', rowStep: 0.02, rowFmt: 'pct', colKey: 'subG', colVals: (p) => [-0.02, -0.01, 0, 0.01, 0.02].map((d) => p.subG + d), colFmt: 'pct', kv: 'lev5', fmt: 'x' },
+  text: ({ p, V, cur }) => mk({
+    headline: `ARPU of ${n1(V.arpu5)} a month by Year 5 lifts EBITDA margin to ${pc1(V.em5)} and cuts leverage to ${V.lev5.toFixed(1)}x`,
+    situation: `The operator has ${n1(p.subs0)} million subscribers paying ${n1(p.arpu0)} a month, with ${m0(p.nd0, cur)} of net debt.`,
+    complication: `Capex of ${pc1(p.capexP)} of revenue and spectrum payments of ${m0(p.spec, cur)} a year take most of EBITDA. Net debt / EBITDA starts at ${V.lev0.toFixed(1)}x.`,
+    resolution: `Free cash flow totals ${m0(V.fcfCum, cur)} over five years. At ${n1(p.evm)}x Year 1 EBITDA the enterprise value is ${m0(V.ev, cur)}.`,
+    recommendations: [
+      { title: 'Grow ARPU before subscribers', detail: 'ARPU growth drops almost entirely to EBITDA. Subscriber growth needs network cost to follow.' },
+      { title: 'Time spectrum payments', detail: 'Spectrum is lumpy. Check interest cover in the years of auctions or renewals.' },
+      { title: 'Bring leverage down', detail: `Leverage of ${V.lev5.toFixed(1)}x in Year 5 against ${V.lev0.toFixed(1)}x today shows how much deleveraging the plan buys.` },
+    ],
+    risks: [
+      { risk: 'Price wars cap ARPU growth', mitigant: 'Run the Bear case and the ARPU axis of the grid.' },
+      { risk: 'Spectrum costs rise at auction', mitigant: 'Spectrum payments are a flat input. Replace them with the auction schedule.' },
+      { risk: 'Lease and tower obligations', mitigant: 'This model has no lease liabilities. Add them for a lender-grade view.' },
+    ],
+  }),
+  deck: { projTitle: 'Customers, revenue and profit', rows: ['subs', 'arpu', 'rev', 'ebitda', 'fcf', 'nd'], cashTitle: 'Cash and leverage', coverage: ['fcfCum', 'lev0', 'lev5', 'icrLo'], valuationTitle: 'Leverage: ARPU growth vs subscriber growth' },
+});

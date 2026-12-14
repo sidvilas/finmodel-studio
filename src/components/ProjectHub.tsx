@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
-import { AlertTriangle, BookOpen, CheckCircle2, ClipboardList, Coins, FileUp, Gavel, Info, KeyRound, Save, ShieldCheck, Sparkles, Trash2, X, XCircle } from 'lucide-react';
+import { AlertTriangle, BookMarked, BookOpen, CheckCircle2, ClipboardList, Coins, FileUp, Gavel, Info, KeyRound, Save, ShieldCheck, Sparkles, Trash2, X, XCircle } from 'lucide-react';
 import type { CurrencyCode, Framework, LlmSettings, ModelResult, PolicyNote, ProjectState, RuleRow } from '../types/models';
 import { ENGINE_MAP, defaultModelState } from '../engines';
+import { AiGuide } from './AiGuide';
+import { UnitBanner } from './UnitNote';
 import { fullForm } from '../utils/glossary';
 import { fmtVal } from '../utils/format';
 import { NumInput } from './NumInput';
@@ -15,8 +17,9 @@ import { readUploads } from '../utils/uploads';
 import { llmEnabled } from '../utils/nlpEngine';
 import { saveBlob } from '../utils/download';
 
-type Tab = 'assume' | 'currency' | 'rules' | 'checks' | 'limits' | 'glossary' | 'ai' | 'project';
+type Tab = 'case' | 'assume' | 'currency' | 'rules' | 'checks' | 'limits' | 'glossary' | 'ai' | 'project';
 const TABS: { id: Tab; label: string; icon: typeof Info }[] = [
+  { id: 'case', label: 'Case notes', icon: BookMarked },
   { id: 'assume', label: 'Assumptions', icon: ClipboardList },
   { id: 'currency', label: 'Currency', icon: Coins },
   { id: 'rules', label: 'Accounting and rules', icon: Gavel },
@@ -42,7 +45,7 @@ export function ProjectHub(props: { project: ProjectState; setProject: (p: Proje
         <button aria-label="Close project hub" className="rounded p-1.5 hover:bg-white/10" onClick={props.onClose}><X size={20} /></button>
       </div>
       <div className="scroll-thin flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t.id !== 'case' || project.caseInfo).map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium ${tab === t.id ? 'border-gold-500 text-navy-900' : 'border-transparent text-slate-500 hover:text-navy-900'}`}>
             <t.icon size={15} /> {t.label}
             {t.id === 'checks' && <span className={`ml-1 inline-block h-2 w-2 rounded-full ${w === 'fail' ? 'bg-red-500' : w === 'warn' ? 'bg-amber-500' : 'bg-emerald-500'}`} />}
@@ -51,7 +54,8 @@ export function ProjectHub(props: { project: ProjectState; setProject: (p: Proje
       </div>
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl px-4 py-5">
-          {tab === 'assume' && <AssumptionRegister project={project} setProject={setProject} />}
+          {tab === 'case' && project.caseInfo && <CaseTab info={project.caseInfo} />}
+          {tab === 'assume' && <><div className="mb-3"><UnitBanner currency={project.currency} unit={results[0]?.unit ?? 'm'} /></div><AssumptionRegister project={project} setProject={setProject} /></>}
           {tab === 'currency' && <CurrencyTab project={project} setProject={setProject} target={props.targetCurrency} />}
           {tab === 'rules' && <RulesTab project={project} setProject={setProject} llm={props.llm} openSettings={props.openSettings} />}
           {tab === 'checks' && <ChecksTab checks={checks} />}
@@ -359,9 +363,7 @@ function AiTab({ llm, openSettings, project }: { llm: LlmSettings; openSettings:
           </ul></section>
       </div>
       <section className="card mt-4 p-4 text-sm text-slate-700">
-        <div className="mb-2 text-sm font-bold text-navy-900">How to turn it on</div>
-        <ol className="list-decimal space-y-1 pl-5"><li>Get a key from Anthropic (Claude) or Google (Gemini). The key is yours, with your own usage and billing. This tool is free and has no key of its own.</li><li>Press the button below, choose the provider, paste the key, and save.</li><li>Use the "Read with AI" buttons where they appear.</li></ol>
-        <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs"><b>What leaves your browser:</b> only the text you ask it to read (for example a pasted policy or the first rows of an uploaded sheet) and, for commentary, the headline results of the models. Requests go straight from your browser to the provider you chose. There is no server in between. <b>What never leaves:</b> your files as a whole, other projects and anything you did not ask it to read. The key is kept in this browser's local storage and can be removed any time. Anyone who can use this browser profile could use the key.</div>
+        <AiGuide />
         <button className="btn-primary mt-3 text-sm" onClick={openSettings}><KeyRound size={15} /> Open AI settings</button>
         {project.aiUsed && <div className="mt-3 text-xs text-amber-700">AI was used in this project. The Excel Read Me says so and marks the items it suggested.</div>}
       </section>
@@ -400,6 +402,34 @@ function ProjectTab({ project, setProject }: { project: ProjectState; setProject
         {cases.length === 0 ? <div className="text-xs text-slate-500">No saved cases. Save the current inputs to compare or return to them later. Cases live in this browser tab until you save a project file.</div> :
           <div className="divide-y divide-slate-100">{cases.map((c) => <div key={c.id} className="flex items-center gap-3 py-2 text-sm"><div className="flex-1"><div className="font-semibold">{c.name}</div><div className="text-xs text-slate-400">{new Date(c.savedAt).toLocaleString()} | {c.scenario} | {c.currency}</div></div><button className="btn-ghost !px-2 !py-1 text-xs" onClick={() => load(c.id)}>Load</button><button aria-label="Delete case" className="text-slate-400 hover:text-red-600" onClick={() => setProject({ ...project, cases: cases.filter((x) => x.id !== c.id) })}><Trash2 size={14} /></button></div>)}</div>}
       </div>
+    </>
+  );
+}
+
+/* ---------------------------------- case ---------------------------------- */
+
+function CaseTab({ info }: { info: NonNullable<ProjectState['caseInfo']> }) {
+  return (
+    <>
+      <H>{info.title}</H>
+      <P>{info.story}</P>
+      <section className="card mb-4 overflow-hidden">
+        <div className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-navy-900">Facts and where they come from</div>
+        <table className="w-full text-sm"><tbody>
+          {info.facts.map((f) => (
+            <tr key={f.label} className="border-b border-slate-100 align-top last:border-0"><td className="w-44 px-4 py-2 font-medium text-navy-900">{f.label}</td><td className="px-2 py-2 text-slate-700">{f.value}</td><td className="w-48 px-4 py-2 text-xs text-slate-500">{f.source}</td></tr>
+          ))}
+        </tbody></table>
+      </section>
+      <section className="card mb-4 p-4 text-sm text-slate-700">
+        <div className="mb-2 font-bold text-navy-900">{info.kind === 'IPO pricing' ? 'How an IPO is priced, step by step' : 'How to use this case'}</div>
+        <ol className="list-decimal space-y-1 pl-5">{info.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+      </section>
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="card p-4 text-sm text-slate-700"><div className="mb-2 font-bold text-navy-900">What to learn from it</div><ul className="list-disc space-y-1 pl-5">{info.lessons.map((s) => <li key={s}>{s}</li>)}</ul></section>
+        <section className="card border-amber-200 bg-amber-50/50 p-4 text-sm text-slate-700"><div className="mb-2 font-bold text-amber-900">Limits of this case</div><ul className="list-disc space-y-1 pl-5">{info.caveats.map((s) => <li key={s}>{s}</li>)}</ul></section>
+      </div>
+      {info.links.length > 0 && <section className="card mt-4 p-4 text-sm"><div className="mb-2 font-bold text-navy-900">Sources</div><ul className="space-y-1">{info.links.map((l) => <li key={l.url}><a className="text-navy-700 underline" href={l.url} target="_blank" rel="noreferrer">{l.title}</a></li>)}</ul></section>}
     </>
   );
 }

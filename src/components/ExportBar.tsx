@@ -24,7 +24,7 @@ export function ExportBar({ project, results, commentary, primary }: { project: 
           {busy === 'p' ? <Loader2 size={18} className="animate-spin" /> : <Presentation size={18} />} Download Consulting Deck (.pptx)
         </button>
         {err && <span className="flex items-center gap-1 text-sm text-red-700"><AlertTriangle size={16} /> {err}</span>}
-        <span className="ml-auto hidden text-xs text-slate-500 md:block">Built in your browser. Nothing is uploaded.</span>
+        <span className="ml-auto hidden text-xs text-slate-500 md:block">Files are built from the same numbers you see on screen.</span>
       </div>
     </div>
   );

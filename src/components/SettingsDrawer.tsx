@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { KeyRound, ShieldCheck, Trash2, X } from 'lucide-react';
 import type { LlmSettings } from '../types/models';
 import { DEFAULT_MODEL_NAME, saveLlmSettings } from '../utils/nlpEngine';
+import { AiGuide } from './AiGuide';
 
 export function SettingsDrawer({ open, onClose, value, onChange }: { open: boolean; onClose: () => void; value: LlmSettings; onChange: (s: LlmSettings) => void }) {
   const [draft, setDraft] = useState<LlmSettings>(value);
@@ -11,14 +12,14 @@ export function SettingsDrawer({ open, onClose, value, onChange }: { open: boole
   return (
     <>
       <div className={`fixed inset-0 z-40 bg-slate-900/40 transition ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`} onClick={onClose} />
-      <aside className={`fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-white shadow-2xl transition-transform ${open ? 'translate-x-0' : 'translate-x-full'}`} aria-hidden={!open}>
+      <aside className={`fixed right-0 top-0 z-50 flex h-full w-full max-w-xl flex-col bg-white shadow-2xl transition-transform ${open ? 'translate-x-0' : 'translate-x-full'}`} aria-hidden={!open}>
         <div className="flex items-center justify-between border-b border-slate-200 bg-navy-900 px-5 py-4 text-white">
           <div className="flex items-center gap-2 text-base font-semibold"><KeyRound size={18} /> AI enhancer (optional)</div>
           <button aria-label="Close" className="rounded p-1.5 hover:bg-white/10" onClick={onClose}><X size={20} /></button>
         </div>
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 text-sm">
-          <p className="text-slate-600">The app works fully without a key. Add your own Claude or Gemini key to parse messy, unstructured data and to write the executive commentary in the deck and workbook.</p>
-          <div className="flex items-start gap-2 rounded-lg bg-emerald-50 p-3 text-emerald-900"><ShieldCheck size={18} className="mt-0.5 shrink-0" /><span>Your key stays in this browser's local storage. Requests go straight from your browser to the provider. Nothing passes through any server of ours.</span></div>
+          <AiGuide compact />
+          <div className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-700"><ShieldCheck size={16} className="mt-0.5 shrink-0" /><span>Your key stays in this browser. Requests go from your browser straight to the provider you choose, with nothing in between.</span></div>
           <label className="block">
             <span className="mb-1 block font-medium">Provider</span>
             <select className="w-full rounded-lg border border-slate-300 px-3 py-2" value={draft.provider} onChange={(e) => setDraft({ ...draft, provider: e.target.value as LlmSettings['provider'], model: '' })}>

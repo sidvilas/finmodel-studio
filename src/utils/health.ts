@@ -34,7 +34,7 @@ export function healthChecks(p: ProjectState, results: ModelResult[]): Check[] {
         if (f.fmt === 'pct' && rx.test(f.label) && (v < lo || v > hi)) { add('warn', name, 'Inputs', `"${label}" is ${(v * 100).toFixed(1)}%, outside the usual range of ${lo * 100}% to ${hi * 100}%.`); inputProblems++; break; }
       }
       if (f.fmt === 'pct' && Math.abs(v) > 3) { add('warn', name, 'Inputs', `"${label}" is ${(v * 100).toFixed(0)}%. If you typed ${v}, enter it as ${v}% (the field expects a percentage).`); inputProblems++; }
-      if ((f.fmt === 'cur') && f.def > 0 && v > 0 && (v / f.def > 500 || v / f.def < 1 / 500)) {
+      if (!p.caseInfo && (f.fmt === 'cur') && f.def > 0 && v > 0 && (v / f.def > 500 || v / f.def < 1 / 500)) {
         add('warn', name, 'Units', `"${label}" is ${v.toLocaleString('en-US')}, far from the typical ${f.def}. Check units (thousands, millions, crore).`); inputProblems++;
       }
     }

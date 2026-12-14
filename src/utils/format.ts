@@ -58,3 +58,15 @@ export function excelFmt(f: Fmt): string {
       return '#,##0.0';
   }
 }
+
+export const unitWord = (unit: string) => (unit === 'k' ? 'thousands' : unit === 'm' ? 'millions' : 'units');
+export const unitShort = (unit: string) => (unit === 'k' ? 'thousand' : unit === 'm' ? 'million' : '');
+
+/** Plain statement of the currency and size of every amount, so a bare number is never ambiguous. */
+export function unitLine(currency: CurrencyCode, unit: string): string {
+  const sym = CURRENCY_SYMBOL[currency].trim();
+  const base = `Amounts are in ${currency} ${unitWord(unit)}. A value of 150 means ${sym}${sym.length > 1 ? ' ' : ''}150 ${unitShort(unit)}.`;
+  const extra = currency === 'INR' && unit === 'm' ? ' In Indian terms: 1 crore = 10 million, so INR 18,300 crore is 183,000 million.' : '';
+  return `${base}${extra} Percentages show as %, multiples as x, share counts in millions, and per-share prices in whole ${currency}.`;
+}
+

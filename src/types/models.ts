@@ -21,7 +21,19 @@ export type ModelId =
   | 'options'
   | 'mna'
   | 'capTable'
-  | 'credit';
+  | 'credit'
+  | 'bank'
+  | 'insurance'
+  | 'oilGas'
+  | 'utility'
+  | 'retail'
+  | 'hospital'
+  | 'telecom'
+  | 'manufacturing'
+  | 'airline'
+  | 'pharma'
+  | 'fmcg'
+  | 'renewables';
 
 export type Fmt = 'cur' | 'pct' | 'x' | 'num' | 'num2' | 'int' | 'price';
 
@@ -104,6 +116,17 @@ export interface ProjectState {
   cases?: SavedCase[];
   /** Inputs for the accounting-framework bridge (leases, capitalised development costs). */
   bridge?: FrameworkBridge;
+  /** Set when the project was opened from the real-world case library. */
+  caseInfo?: CaseInfo;
+}
+export interface CaseInfo {
+  id: string; title: string; company: string; kind: string; asOf: string;
+  story: string;
+  facts: { label: string; value: string; source: string }[];
+  steps: string[];
+  lessons: string[];
+  caveats: string[];
+  links: { title: string; url: string }[];
 }
 export interface FrameworkBridge { reportedEbitda: number; leaseExpense: number; leaseLiability: number; devCosts: number; netDebtExLeases: number; enterpriseValue: number }
 

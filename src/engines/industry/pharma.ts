@@ -1,0 +1,103 @@
+import type { FieldDef } from '../../types/models';
+import { industryEngine } from '../factory';
+import { m0, mk, n1, pc1 } from './util';
+
+const fields: FieldDef[] = [
+  { key: 'base0', label: 'Sales of current products in the opening year', group: 'Current products', fmt: 'cur', def: 100000 },
+  { key: 'baseG', label: 'Growth of current products before patent expiry', group: 'Current products', fmt: 'pct', def: 0.06, sc: { bear: -0.03, bull: 0.02, mode: 'add' } },
+  { key: 'loe', label: 'Year the main patent expires (1 to 5)', group: 'Current products', fmt: 'int', def: 4 },
+  { key: 'ero', label: 'Sales lost per year after patent expiry (generic erosion)', group: 'Current products', fmt: 'pct', def: 0.25, sc: { bear: 0.1, bull: -0.05, mode: 'add' } },
+  { key: 'peak', label: 'Peak sales of the new product (if approved)', group: 'Pipeline', fmt: 'cur', def: 60000 },
+  { key: 'pos', label: 'Probability of approval', group: 'Pipeline', fmt: 'pct', def: 0.55, sc: { bear: -0.15, bull: 0.1, mode: 'add' } },
+  { key: 'launch', label: 'Launch year of the new product (1 to 5)', group: 'Pipeline', fmt: 'int', def: 3 },
+  { key: 'ramp', label: 'Years to reach peak sales after launch', group: 'Pipeline', fmt: 'int', def: 4 },
+  { key: 'cogs', label: 'Cost of goods (% of revenue)', group: 'Cost', fmt: 'pct', def: 0.3 },
+  { key: 'rd', label: 'Research and development (% of revenue)', group: 'Cost', fmt: 'pct', def: 0.15 },
+  { key: 'sga', label: 'Selling and administration (% of revenue)', group: 'Cost', fmt: 'pct', def: 0.25 },
+  { key: 'capP', label: 'Capex (% of revenue)', group: 'Investment', fmt: 'pct', def: 0.05 },
+  { key: 'daP', label: 'Depreciation and amortisation (% of revenue)', group: 'Investment', fmt: 'pct', def: 0.05 },
+  { key: 'nd0', label: 'Net debt (opening)', group: 'Financing', fmt: 'cur', def: 60000, entity: 'netDebt' },
+  { key: 'int', label: 'Interest rate on net debt', group: 'Financing', fmt: 'pct', def: 0.06 },
+  { key: 'tax', label: 'Tax rate', group: 'Financing', fmt: 'pct', def: 0.22, entity: 'taxRate' },
+  { key: 'evm', label: 'Valuation: EV / EBITDA multiple on Year 1', group: 'Valuation', fmt: 'x', def: 13, entity: 'peerMultiple' },
+];
+
+export const pharma = industryEngine({
+  id: 'pharma', label: 'Pharma: Patent Cliff and Pipeline', short: 'Pharma',
+  description: 'Current product sales, patent expiry and generic erosion, plus a risk-weighted new product launch, driving revenue, R&D burden, EBITDA and value for a drug maker.',
+  keywords: [[/pharma|drug maker|patent cliff|patent expiry|generic erosion|pipeline|biotech|clinical trial|probability of approval|\br&d\b/g, 3.5]],
+  fields,
+  scheds: [
+    { id: 'rev', title: 'Revenue Build', rows: [
+      { id: 'yr', label: 'Year', fmt: 'int', f0: '0', f: '{yr[-1]}+1' },
+      { id: 'base', label: 'Current products', fmt: 'cur', f0: '{p.base0}', f: 'IF({yr}>={p.loe},{base[-1]}*(1-{p.ero}),{base[-1]}*(1+{p.baseG}))' },
+      { id: 'pipe', label: 'New product, weighted by probability of approval', fmt: 'cur', f0: '0', f: '{p.peak}*{p.pos}*MIN(1,MAX(0,({yr}-{p.launch}+1)/{p.ramp}))' },
+      { id: 'rev', label: 'Revenue', fmt: 'cur', bold: true, f: '{base}+{pipe}' },
+    ] },
+    { id: 'pl', title: 'Profit and Cash Flow', rows: [
+      { id: 'cogs', label: 'Cost of goods', fmt: 'cur', f: '{rev}*{p.cogs}' },
+      { id: 'rd', label: 'Research and development', fmt: 'cur', f: '{rev}*{p.rd}' },
+      { id: 'sga', label: 'Selling and administration', fmt: 'cur', f: '{rev}*{p.sga}' },
+      { id: 'ebitda', label: 'EBITDA', fmt: 'cur', bold: true, f: '{rev}-{cogs}-{rd}-{sga}' },
+      { id: 'da', label: 'Depreciation and amortisation', fmt: 'cur', f: '{rev}*{p.daP}' },
+      { id: 'ebit', label: 'Operating profit (EBIT)', fmt: 'cur', f: '{ebitda}-{da}' },
+      { id: 'int', label: 'Interest on opening net debt', fmt: 'cur', f0: null, f: '{nd[-1]}*{p.int}' },
+      { id: 'pbt', label: 'Profit before tax', fmt: 'cur', f0: null, f: '{ebit}-{int}' },
+      { id: 'tax', label: 'Tax', fmt: 'cur', f0: null, f: 'MAX(0,{pbt})*{p.tax}' },
+      { id: 'ni', label: 'Net income', fmt: 'cur', bold: true, f0: null, f: '{pbt}-{tax}' },
+      { id: 'capex', label: 'Capex', fmt: 'cur', f0: null, f: '{rev}*{p.capP}' },
+      { id: 'cfd', label: 'Cash flow after interest, tax and capex (working capital ignored)', fmt: 'cur', bold: true, f0: null, f: '{ebitda}-{tax}-{capex}-{int}' },
+      { id: 'nd', label: 'Net debt (negative = net cash)', fmt: 'cur', bold: true, f0: '{p.nd0}', f: '{nd[-1]}-{cfd}' },
+    ] },
+    { id: 'ratio', title: 'Ratios', rows: [
+      { id: 'em', label: 'EBITDA margin', fmt: 'pct', bold: true, f: '{ebitda}/{rev}' },
+      { id: 'cliff', label: 'Share of revenue from current products', fmt: 'pct', f: '{base}/{rev}' },
+      { id: 'lev', label: 'Net debt / EBITDA', fmt: 'x', f: '{nd}/{ebitda}' },
+    ] },
+  ],
+  kvs: [
+    { id: 'revG', label: 'Revenue growth per year (Year 0 to Year 5)', fmt: 'pct', f: '({rev@last}/{rev@0})^(1/5)-1', group: 'Growth' },
+    { id: 'rev5', label: 'Revenue in Year 5', fmt: 'cur', f: '{rev@last}', group: 'Growth' },
+    { id: 'lost', label: 'Sales lost to generics by Year 5 against no expiry', fmt: 'cur', f: '{p.base0}*(1+{p.baseG})^5-{base@last}', group: 'Patent cliff' },
+    { id: 'pipe5', label: 'Risk-weighted new product sales in Year 5', fmt: 'cur', f: '{pipe@last}', group: 'Pipeline' },
+    { id: 'em5', label: 'EBITDA margin in Year 5', fmt: 'pct', f: '{em@last}', group: 'Profit' },
+    { id: 'ebitda1', label: 'EBITDA in Year 1', fmt: 'cur', f: '{ebitda@1}', group: 'Profit' },
+    { id: 'ebitda5', label: 'EBITDA in Year 5', fmt: 'cur', f: '{ebitda@last}', group: 'Profit' },
+    { id: 'cfCum', label: 'Total cash flow after interest, tax and capex, Years 1 to 5', fmt: 'cur', f: 'SUM({cfd:1..last})', group: 'Cash' },
+    { id: 'lev5', label: 'Net debt / EBITDA in Year 5', fmt: 'x', f: '{lev@last}', group: 'Cash' },
+    { id: 'ev', label: 'Enterprise value (multiple x Year 1 EBITDA)', fmt: 'cur', f: '{p.evm}*{ebitda@1}', group: 'Valuation' },
+    { id: 'eqv', label: 'Equity value (enterprise value less opening net debt)', fmt: 'cur', f: '{kv.ev}-{nd@0}', group: 'Valuation' },
+    { id: 'ndChk', label: 'Net debt roll-forward difference (must be zero)', fmt: 'cur', f: 'ROUND({nd@last}-({nd@0}-SUM({cfd:1..last})),6)', group: 'Integrity' },
+  ],
+  kpis: [
+    { label: 'Revenue growth per year', kv: 'revG' },
+    { label: 'Revenue, Year 5', kv: 'rev5' },
+    { label: 'Sales lost to generics, Year 5', kv: 'lost' },
+    { label: 'EBITDA margin, Year 5', kv: 'em5' },
+    { label: 'Net debt / EBITDA, Year 5', kv: 'lev5' },
+    { label: 'Enterprise value', kv: 'ev' },
+  ],
+  charts: [
+    { id: 'rev', title: 'Current products and new product', kind: 'bar', fmt: 'cur', series: [{ name: 'Current products', row: 'base' }, { name: 'New product (weighted)', row: 'pipe' }] },
+    { id: 'em', title: 'EBITDA and EBITDA margin', kind: 'combo', fmt: 'cur', secondaryFmt: 'pct', series: [{ name: 'EBITDA', row: 'ebitda', type: 'bar' }, { name: 'EBITDA margin', row: 'em', type: 'line', secondary: true }] },
+    { id: 'nd', title: 'Net debt', kind: 'area', fmt: 'cur', series: [{ name: 'Net debt', row: 'nd' }] },
+  ],
+  sens: { title: 'Revenue in Year 5: generic erosion vs probability of approval', rowLabel: 'Generic erosion per year', rowKey: 'ero', rowStep: 0.1, rowFmt: 'pct', colLabel: 'Probability of approval', colKey: 'pos', colVals: (p) => [-0.3, -0.15, 0, 0.15, 0.3].map((d) => Math.min(1, Math.max(0, p.pos + d))), colFmt: 'pct', kv: 'rev5', fmt: 'cur' },
+  text: ({ p, V, cur }) => mk({
+    headline: `Revenue moves ${pc1(V.revG)} a year as the patent expires in Year ${n1(p.loe)} and the new product ramps up`,
+    situation: `Current products earn ${m0(p.base0, cur)} and grow ${pc1(p.baseG)} a year until the patent expires.`,
+    complication: `Generic competition removes ${m0(V.lost, cur)} of sales by Year 5. The new product adds ${m0(V.pipe5, cur)} after weighting by a ${pc1(p.pos)} chance of approval.`,
+    resolution: `At ${n1(p.evm)}x Year 1 EBITDA the enterprise value is ${m0(V.ev, cur)}. Net debt / EBITDA is ${V.lev5.toFixed(1)}x by Year 5.`,
+    recommendations: [
+      { title: 'Plan around the patent expiry year', detail: 'Move the expiry year and erosion rate to see how much of the value depends on one product.' },
+      { title: 'Test the approval probability', detail: 'The grid shows Year 5 revenue across approval odds and erosion speed.' },
+      { title: 'Keep R&D tied to the pipeline', detail: `R&D is ${pc1(p.rd)} of revenue. Cutting it helps margin now and hurts future launches.` },
+    ],
+    risks: [
+      { risk: 'Weighted sales hide the all-or-nothing outcome', mitigant: 'A drug is approved or not. Run approval at 0% and 100% to see both ends.' },
+      { risk: 'One patent and one pipeline product only', mitigant: 'Real portfolios have many products. Use this for a single dominant product.' },
+      { risk: 'Pricing pressure and rebates are not modelled', mitigant: 'Lower the growth rate to reflect them.' },
+    ],
+  }),
+  deck: { projTitle: 'Revenue, profit and cash', rows: ['base', 'pipe', 'rev', 'ebitda', 'cfd', 'nd'], cashTitle: 'Patent cliff and cash', coverage: ['lost', 'pipe5', 'cfCum', 'lev5'], valuationTitle: 'Revenue in Year 5: generic erosion vs probability of approval' },
+});

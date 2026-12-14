@@ -1,0 +1,101 @@
+import type { FieldDef } from '../../types/models';
+import { industryEngine } from '../factory';
+import { m0, mk, pc1 } from './util';
+
+const fields: FieldDef[] = [
+  { key: 'gwp0', label: 'Gross written premium (opening year)', group: 'Premiums', fmt: 'cur', def: 5000, entity: 'revenue' },
+  { key: 'gwpG', label: 'Premium growth per year', group: 'Premiums', fmt: 'pct', def: 0.1, entity: 'growth', sc: { bear: -0.04, bull: 0.02, mode: 'add' } },
+  { key: 'ret', label: 'Share of premium kept after reinsurance (retention)', group: 'Premiums', fmt: 'pct', def: 0.85 },
+  { key: 'lr', label: 'Loss ratio (claims / net earned premium)', group: 'Underwriting', fmt: 'pct', def: 0.67, sc: { bear: 0.05, bull: -0.02, mode: 'add' } },
+  { key: 'cat', label: 'Catastrophe and large-loss load (loss ratio points)', group: 'Underwriting', fmt: 'pct', def: 0.02, sc: { bear: 0.03, bull: -0.01, mode: 'add' } },
+  { key: 'er', label: 'Expense ratio (commission and operating cost / net written premium)', group: 'Underwriting', fmt: 'pct', def: 0.3, sc: { bear: 0.01, bull: -0.005, mode: 'add' } },
+  { key: 'resR', label: 'Claims reserves (multiple of net earned premium)', group: 'Balance sheet', fmt: 'x', def: 1.3 },
+  { key: 'equity0', label: 'Shareholders equity (opening)', group: 'Balance sheet', fmt: 'cur', def: 1800 },
+  { key: 'yInv', label: 'Investment yield', group: 'Investments', fmt: 'pct', def: 0.065, sc: { bear: -0.01, bull: 0.005, mode: 'add' } },
+  { key: 'tax', label: 'Tax rate', group: 'Other', fmt: 'pct', def: 0.25, entity: 'taxRate' },
+  { key: 'payout', label: 'Dividend payout (% of net income)', group: 'Other', fmt: 'pct', def: 0.3 },
+  { key: 'reqCap', label: 'Required capital (% of net written premium, simplified)', group: 'Capital', fmt: 'pct', def: 0.25 },
+  { key: 'minSolv', label: 'Minimum solvency ratio (equity / required capital)', group: 'Capital', fmt: 'pct', def: 1.5 },
+  { key: 'coe', label: 'Cost of equity', group: 'Valuation', fmt: 'pct', def: 0.12 },
+  { key: 'gT', label: 'Long-term growth rate', group: 'Valuation', fmt: 'pct', def: 0.05 },
+];
+
+export const insurance = industryEngine({
+  id: 'insurance', label: 'General Insurance: Combined Ratio, Float and Solvency', short: 'Insurance',
+  description: 'Premiums, claims, expenses and investment income of a non-life insurer, with combined ratio, solvency ratio, return on equity and justified price-to-book.',
+  keywords: [[/insur(er|ance)|combined ratio|loss ratio|premium|underwrit|solvency|reinsur|\bgwp\b|claims? ratio/g, 3.5]],
+  fields,
+  scheds: [
+    { id: 'uw', title: 'Underwriting and Profit', rows: [
+      { id: 'gwp', label: 'Gross written premium (GWP)', fmt: 'cur', f0: '{p.gwp0}', f: '{gwp[-1]}*(1+{p.gwpG})' },
+      { id: 'nwp', label: 'Net written premium (after reinsurance)', fmt: 'cur', f: '{gwp}*{p.ret}' },
+      { id: 'nep', label: 'Net earned premium (average of this and last year\'s written)', fmt: 'cur', bold: true, f0: '{nwp}', f: '({nwp}+{nwp[-1]})/2' },
+      { id: 'claims', label: 'Claims incurred (loss ratio plus catastrophe load)', fmt: 'cur', f0: null, f: '{nep}*({p.lr}+{p.cat})' },
+      { id: 'exp', label: 'Commission and operating expenses', fmt: 'cur', f0: null, f: '{nwp}*{p.er}' },
+      { id: 'uw', label: 'Underwriting result', fmt: 'cur', bold: true, f0: null, f: '{nep}-{claims}-{exp}' },
+      { id: 'inc', label: 'Investment income (on opening portfolio)', fmt: 'cur', f0: null, f: '{inv[-1]}*{p.yInv}' },
+      { id: 'pbt', label: 'Profit before tax', fmt: 'cur', f0: null, f: '{uw}+{inc}' },
+      { id: 'taxx', label: 'Tax', fmt: 'cur', f0: null, f: 'MAX(0,{pbt})*{p.tax}' },
+      { id: 'ni', label: 'Net income', fmt: 'cur', bold: true, f0: null, f: '{pbt}-{taxx}' },
+    ] },
+    { id: 'bs', title: 'Reserves, Equity and Investment Float', rows: [
+      { id: 'res', label: 'Claims reserves', fmt: 'cur', f: '{nep}*{p.resR}' },
+      { id: 'eq', label: 'Shareholders equity', fmt: 'cur', f0: '{p.equity0}', f: '{eq[-1]}+{ni}*(1-{p.payout})' },
+      { id: 'inv', label: 'Investments and cash (reserves plus equity)', fmt: 'cur', bold: true, f: '{res}+{eq}' },
+      { id: 'diff', label: 'Portfolio growth less (reserve growth + retained profit) (must be zero)', fmt: 'cur', f0: null, f: 'ROUND(ABS({inv}-{inv[-1]}-({res}-{res[-1]})-{ni}*(1-{p.payout})),6)' },
+    ] },
+    { id: 'ratios', title: 'Ratios and Solvency', rows: [
+      { id: 'lrR', label: 'Loss ratio (claims / net earned premium)', fmt: 'pct', f0: null, f: '{claims}/{nep}' },
+      { id: 'erR', label: 'Expense ratio (expenses / net written premium)', fmt: 'pct', f0: null, f: '{exp}/{nwp}' },
+      { id: 'cor', label: 'Combined ratio (below 100% means an underwriting profit)', fmt: 'pct', bold: true, f0: null, f: '{lrR}+{erR}' },
+      { id: 'roe', label: 'Return on equity (net income / opening equity)', fmt: 'pct', bold: true, f0: null, f: '{ni}/{eq[-1]}' },
+      { id: 'rc', label: 'Required capital', fmt: 'cur', f: '{nwp}*{p.reqCap}' },
+      { id: 'solv', label: 'Solvency ratio (equity / required capital)', fmt: 'pct', bold: true, f: '{eq}/{rc}' },
+      { id: 'sb', label: 'Below the minimum solvency ratio (1 = yes)', fmt: 'int', f: 'IF({solv}<{p.minSolv},1,0)' },
+    ] },
+  ],
+  kvs: [
+    { id: 'avgCor', label: 'Average combined ratio, Years 1 to 5', fmt: 'pct', f: 'AVERAGE({cor:1..last})', group: 'Underwriting' },
+    { id: 'uwTot', label: 'Total underwriting result, Years 1 to 5', fmt: 'cur', f: 'SUM({uw:1..last})', group: 'Underwriting' },
+    { id: 'invTot', label: 'Total investment income, Years 1 to 5', fmt: 'cur', f: 'SUM({inc:1..last})', group: 'Underwriting' },
+    { id: 'roe5', label: 'Return on equity in Year 5', fmt: 'pct', f: '{roe@last}', group: 'Returns' },
+    { id: 'avgRoe', label: 'Average return on equity, Years 1 to 5', fmt: 'pct', f: 'AVERAGE({roe:1..last})', group: 'Returns' },
+    { id: 'solvLo', label: 'Lowest solvency ratio', fmt: 'pct', f: 'MIN({solv:*})', group: 'Capital' },
+    { id: 'breach', label: 'Years below the minimum solvency ratio (count)', fmt: 'int', f: 'SUM({sb:*})', group: 'Capital' },
+    { id: 'float', label: 'Investment float in Year 5', fmt: 'cur', f: '{inv@last}', group: 'Capital' },
+    { id: 'pb', label: 'Justified price / book = (ROE - g) / (cost of equity - g)', fmt: 'x', f: 'IF({p.coe}>{p.gT},({kv.roe5}-{p.gT})/({p.coe}-{p.gT}),0)', group: 'Valuation' },
+    { id: 'eqVal', label: 'Implied equity value today', fmt: 'cur', f: '{kv.pb}*{eq@0}', group: 'Valuation' },
+    { id: 'diffMax', label: 'Largest roll-forward difference (must be zero)', fmt: 'cur', f: 'MAX({diff:*})', group: 'Integrity' },
+  ],
+  kpis: [
+    { label: 'Average combined ratio', kv: 'avgCor', sub: () => 'below 100% = underwriting profit' },
+    { label: 'Return on equity, Year 5', kv: 'roe5' },
+    { label: 'Lowest solvency ratio', kv: 'solvLo', sub: (v) => `minimum ${pc1(v.p.minSolv)}` },
+    { label: 'Total underwriting result', kv: 'uwTot' },
+    { label: 'Investment float, Year 5', kv: 'float' },
+    { label: 'Justified price / book', kv: 'pb' },
+  ],
+  charts: [
+    { id: 'cor', title: 'Combined ratio', kind: 'line', fmt: 'pct', from: 1, series: [{ name: 'Combined ratio', row: 'cor' }, { name: 'Loss ratio', row: 'lrR' }, { name: 'Expense ratio', row: 'erR' }] },
+    { id: 'solv', title: 'Solvency ratio against the minimum', kind: 'line', fmt: 'pct', series: [{ name: 'Solvency ratio', row: 'solv' }, { name: 'Minimum', constKey: 'minSolv' }] },
+    { id: 'profit', title: 'Underwriting result and investment income', kind: 'stacked', fmt: 'cur', from: 1, series: [{ name: 'Underwriting result', row: 'uw' }, { name: 'Investment income', row: 'inc' }] },
+  ],
+  sens: { title: 'Return on equity in Year 5: loss ratio vs investment yield', rowLabel: 'Loss ratio', colLabel: 'Investment yield', rowKey: 'lr', rowStep: 0.02, rowFmt: 'pct', colKey: 'yInv', colVals: (p) => [-0.01, -0.005, 0, 0.005, 0.01].map((d) => p.yInv + d), colFmt: 'pct', kv: 'roe5', fmt: 'pct' },
+  text: ({ p, V, cur }) => mk({
+    headline: `Average combined ratio of ${pc1(V.avgCor)} gives a Year 5 return on equity of ${pc1(V.roe5)}`,
+    situation: `The insurer writes ${m0(p.gwp0, cur)} of gross premium, keeps ${pc1(p.ret)} after reinsurance and invests the reserves and equity at ${pc1(p.yInv)}.`,
+    complication: `${V.avgCor > 1 ? 'Underwriting loses money, so profit depends on investment income.' : 'Underwriting earns a profit on its own.'} The lowest solvency ratio is ${pc1(V.solvLo)} against a ${pc1(p.minSolv)} minimum.`,
+    resolution: `The investment float reaches ${m0(V.float, cur)} by Year 5. At a justified price-to-book of ${V.pb.toFixed(2)}x the implied equity value is ${m0(V.eqVal, cur)}.`,
+    recommendations: [
+      { title: 'Price to a combined ratio below 100%', detail: 'Investment income should be a bonus, not the reason the business makes money.' },
+      { title: 'Size reinsurance to capital', detail: `Retention of ${pc1(p.ret)} drives required capital. Test a lower retention if the solvency ratio gets close to the minimum.` },
+      { title: 'Stress catastrophe losses', detail: 'The Bear case adds loss ratio points. Check the solvency ratio in that case.' },
+    ],
+    risks: [
+      { risk: 'A large catastrophe in one year', mitigant: 'Buy catastrophe reinsurance and hold capital above the minimum.' },
+      { risk: 'Investment yields fall', mitigant: 'Use the grid to see how much return on equity depends on yield.' },
+      { risk: 'Simplified capital rule', mitigant: 'Required capital is a flat share of premium. Use the regulator\'s solvency method for reporting.' },
+    ],
+  }),
+  deck: { projTitle: 'Premiums, claims and profit', rows: ['nep', 'claims', 'uw', 'ni', 'cor', 'solv'], cashTitle: 'Capital and float', coverage: ['avgCor', 'solvLo', 'float', 'avgRoe'], valuationTitle: 'Return on equity: loss ratio vs investment yield' },
+});

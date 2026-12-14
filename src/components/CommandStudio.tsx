@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronDown, Database, Download, FileSpreadsheet, KeyRound, Layers, Loader2, Sparkles, Upload, X } from 'lucide-react';
 import type { ModelId, ParsedWorkbook } from '../types/models';
 import { ENGINES } from '../engines';
+import { CASES } from '../utils/cases';
 import { SAMPLES, parseSample, parseWorkbookFile, sampleToBlob } from '../utils/excelParser';
 import { parsePrompt, llmEnabled } from '../utils/nlpEngine';
 import type { LlmSettings } from '../types/models';
@@ -31,12 +32,16 @@ export interface StudioProps {
   busy: boolean;
   error: string;
   onGenerate: () => void;
+  onOpenCase: (id: string) => void;
 }
+
+const INDUSTRY = ['bank', 'insurance', 'oilGas', 'utility', 'retail', 'hospital', 'telecom', 'manufacturing', 'airline', 'pharma', 'fmcg', 'renewables'];
 
 export function CommandStudio(p: StudioProps) {
   const { wb, setWb, prompt, setPrompt, override, setOverride } = p;
   const [drag, setDrag] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [caseMenu, setCaseMenu] = useState(false);
   const [fileErr, setFileErr] = useState('');
   const [parsing, setParsing] = useState(false);
   const [warns, setWarns] = useState<{ level: string; msg: string }[]>([]);
@@ -77,7 +82,7 @@ export function CommandStudio(p: StudioProps) {
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16 pt-10">
       <header className="mb-8 text-center">
-        <div className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full bg-navy-900 px-3 py-1 text-xs font-medium text-gold-400"><Layers size={14} /> 18 models | runs 100% in your browser | no server, no uploads</div>
+        <div className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full bg-navy-900 px-3 py-1 text-xs font-medium text-gold-400"><Layers size={14} /> {ENGINES.length} models across finance and 8 industries | formula-driven Excel and deck | every assumption editable</div>
         <h1 className="text-3xl font-bold tracking-tight text-navy-900 sm:text-4xl">Financial models and executive decks in one step</h1>
         <p className="mx-auto mt-3 max-w-2xl text-slate-600">Upload files in almost any format, or describe what you need. You get a formula-driven Excel model with every number traced to its source, and a consulting deck. Every assumption is editable, and the tool states what it does not do.</p>
       </header>
@@ -88,6 +93,17 @@ export function CommandStudio(p: StudioProps) {
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-bold uppercase tracking-wider text-navy-900">1. Your data (optional)</h2>
               <div className="relative">
+                <button className="btn-ghost !py-1.5 text-xs" onClick={() => setCaseMenu((m) => !m)}><Database size={14} /> Real cases <ChevronDown size={14} /></button>
+                {caseMenu && (
+                  <div className="absolute right-0 z-30 mt-9 max-h-96 w-96 overflow-auto rounded-lg border border-slate-200 bg-white shadow-xl" onMouseLeave={() => setCaseMenu(false)}>
+                    {CASES.map((c) => (
+                      <button key={c.id} className="block w-full border-b border-slate-100 px-3 py-2.5 text-left last:border-0 hover:bg-slate-50" onClick={() => { setCaseMenu(false); p.onOpenCase(c.id); }}>
+                        <div className="flex items-center gap-2"><span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${c.tag === 'Real IPO' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{c.tag}</span><span className="text-sm font-semibold text-navy-900">{c.title}</span></div>
+                        <div className="mt-0.5 text-xs text-slate-500">{c.blurb}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <button className="btn-ghost !py-1.5 text-xs" onClick={() => setMenu((m) => !m)}><Database size={14} /> Load Sample Data <ChevronDown size={14} /></button>
                 {menu && (
                   <div className="absolute right-0 z-20 mt-1 w-80 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" onMouseLeave={() => setMenu(false)}>
@@ -197,14 +213,19 @@ export function CommandStudio(p: StudioProps) {
           <section className="card p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-bold uppercase tracking-wider text-navy-900">Models to build</h2>
-              <button className="text-xs font-medium text-navy-700 hover:underline" onClick={() => setOverride(selected.length === ENGINES.length ? null : ENGINES.map((e) => e.id))}>{selected.length === ENGINES.length ? 'Back to auto' : 'Select all 18 (bundle)'}</button>
+              <button className="text-xs font-medium text-navy-700 hover:underline" onClick={() => setOverride(selected.length === ENGINES.length ? null : ENGINES.map((e) => e.id))}>{selected.length === ENGINES.length ? 'Back to auto' : `Select all ${ENGINES.length} (bundle)`}</button>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {ENGINES.map((e) => {
-                const on = selected.includes(e.id);
-                return <button key={e.id} title={e.description} onClick={() => toggle(e.id)} className={`chip transition ${on ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-navy-700'}`}>{e.short}</button>;
-              })}
-            </div>
+            {[{ t: 'Corporate finance and valuation', f: (id: string) => !INDUSTRY.includes(id) }, { t: 'Industry models', f: (id: string) => INDUSTRY.includes(id) }].map((g) => (
+              <div key={g.t} className="mb-2">
+                <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{g.t}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {ENGINES.filter((e) => g.f(e.id)).map((e) => {
+                    const on = selected.includes(e.id);
+                    return <button key={e.id} title={e.description} onClick={() => toggle(e.id)} className={`chip transition ${on ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-navy-700'}`}>{e.short}</button>;
+                  })}
+                </div>
+              </div>
+            ))}
             <p className="mt-2 text-xs text-slate-500">{override ? 'Manual selection.' : 'Detected from your description. Tap to change.'}</p>
           </section>
 

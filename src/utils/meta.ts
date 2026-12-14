@@ -1,7 +1,7 @@
 import type { CurrencyCode, Framework, ModelId, ProjectState, RuleRow } from '../types/models';
 
 export const APP_NAME = 'Financial Model Studio';
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '3.0.0';
 export const ENGINE_LIBRARY_VERSION = '2026.12';
 
 /* --------------------------------- run fingerprint --------------------------------- */
@@ -141,7 +141,7 @@ export const MODEL_NOTES: Record<ModelId, ModelNote> = {
     doesNot: ['No full purchase price allocation, deferred tax on fair-value uplifts, financing fees or share buybacks.', 'No pro forma balance sheet. Use the detailed M&A model for that.'],
   },
   ipo: {
-    assumes: ['Valuation comes from peer multiples with an IPO discount. Primary and secondary shares are split as entered. Fees reduce net proceeds.'],
+    assumes: ['Valuation comes from peer multiples (EV / EBITDA for profitable companies, EV / revenue for loss-making ones) with an IPO discount. Primary and secondary shares are split as entered. Fees reduce net proceeds.', 'For a past deal, set the discount to zero. The revenue multiple is then the one that reproduces the offer price (see Real cases).'],
     doesNot: ['No book-building, greenshoe, lock-up pricing effects or market timing.', 'No listing-rule or regulator approval analysis.'],
   },
   realEstate: {
@@ -188,6 +188,102 @@ export const MODEL_NOTES: Record<ModelId, ModelNote> = {
       'No anti-dilution adjustment, down-round protection, convertible notes, safes, warrants or dividends.',
       'No participation caps, no tax, no vesting or option strike prices, no secondary sales.',
       'The waterfall is calculated in code and shown as values in Excel: the total proceeds are checked against the exit value by a live formula.',
+    ],
+  },
+  bank: {
+    assumes: [
+      'Interest is earned and paid on opening balances. Real banks earn on average balances, so interest differs slightly.',
+      'Cash and liquid assets are the balancing item: deposits plus borrowings plus equity less loans and securities. If that goes below zero, the integrity check fails.',
+      'All equity is treated as common equity tier 1 (CET1) and risk-weighted assets are a flat share of loans plus securities.',
+      'Credit cost is a percentage of opening gross loans. There is no separate bad-loan stock, write-off or recovery schedule.',
+    ],
+    doesNot: [
+      'No Basel rules (separate tier 1 and tier 2 capital, deductions, buffers by risk class), no liquidity coverage or net stable funding ratios, no interest-rate or currency risk on the book, no off-balance-sheet items, no stage 1, 2, 3 loan classification.',
+      'Not a regulatory capital return. Use the regulator\'s own forms for reporting.',
+    ],
+  },
+  insurance: {
+    assumes: [
+      'Net earned premium is the average of this year\'s and last year\'s net written premium. Claims are a loss ratio plus a catastrophe load on earned premium.',
+      'Claims reserves are a fixed multiple of earned premium. Investments equal reserves plus equity, so the balance sheet balances by design.',
+      'Required capital is a flat share of net written premium. The combined ratio adds a loss ratio on earned premium to an expense ratio on written premium, the common reporting convention.',
+    ],
+    doesNot: [
+      'No reserve development, discounting, reinsurance recoveries by treaty, catastrophe model, life or health products, unit-linked funds or embedded value.',
+      'Not a solvency return under any regulator\'s method.',
+    ],
+  },
+  oilGas: {
+    assumes: [
+      'Existing production declines at a fixed rate. Capex buys new annual production at a fixed capital intensity per barrel of oil equivalent (boe).',
+      'One blended price, royalty rate, operating cost per boe and tax rate for the whole portfolio.',
+      'Value is five years of free cash flow plus a terminal value that treats later cash flow as a declining perpetuity at the same decline rate.',
+    ],
+    doesNot: [
+      'No field-by-field decline curves, reserve categories (proved, probable, possible), hedges, midstream or downstream, abandonment liabilities, production sharing contract terms or windfall taxes.',
+      'Not a reserves report. Reserves are an input, not an estimate.',
+    ],
+  },
+  utility: {
+    assumes: [
+      'Allowed revenue is built from the regulated asset base: return on debt and equity at allowed rates and gearing, depreciation, an operating cost allowance and a tax allowance.',
+      'Capex and depreciation are shares of the opening asset base. Actual debt is the actual gearing times the asset base, so equity injections fall out as the balancing figure.',
+    ],
+    doesNot: [
+      'No regulatory reset mechanics, incentive schemes, volume or weather risk, pass-through items, inflation indexation of the asset base or fuel cost recovery. No tariff design.',
+      'Not a rate case. Use the regulator\'s order for real submissions.',
+    ],
+  },
+  retail: {
+    assumes: [
+      'Every store earns the chain average revenue per store from the year it opens, growing at the same-store sales growth rate.',
+      'Rent is inside store operating cost (a view before lease accounting). Working capital is inventory and payables on cost of goods.',
+    ],
+    doesNot: [
+      'No new-store ramp-up curve, store cannibalisation, format mix, online channel, lease liabilities, seasonality, shrinkage or markdown cycle.',
+    ],
+  },
+  hospital: {
+    assumes: [
+      'One occupancy rate and one revenue per occupied bed per day (ARPOB) for all beds. Occupancy rises by a fixed amount each year up to a target.',
+      'Costs are shares of revenue. Working capital is ignored, so cash flow is EBITDA less tax, capex and interest.',
+    ],
+    doesNot: [
+      'No ramp-up of new hospitals, case mix, payor mix, receivable days from insurers, doctor retention economics, pharmacy or diagnostics segments, or lease liabilities.',
+    ],
+  },
+  telecom: {
+    assumes: [
+      'Revenue is average subscribers times ARPU times 12. Costs are shares of revenue. Spectrum is a flat yearly payment.',
+      'Depreciation and amortisation is a share of revenue and already includes spectrum amortisation.',
+    ],
+    doesNot: [
+      'No churn and gross-add funnel, tower or lease liabilities, handset subsidies, enterprise or fixed-line segments, licence renewal schedule or tax on spectrum.',
+    ],
+  },
+  airline: {
+    assumes: ['Fleet grows by a fixed number of aircraft a year. Revenue is capacity x load factor x yield. Fuel and other costs are per seat-km. Aircraft are leased, with a deposit paid on each new one.'],
+    doesNot: ['No route-level economics, seasonality, fuel hedging or currency effects.', 'Leases are treated as operating cost, not split into depreciation and interest as under IFRS 16.', 'No working capital or ticket pre-sales.'],
+  },
+  pharma: {
+    assumes: ['Current products grow until one main patent expires, then lose a fixed share of sales each year. One new product is launched, with sales weighted by its chance of approval.'],
+    doesNot: ['No product-by-product pipeline, trial phases or milestone payments.', 'No pricing reform, rebate or litigation effects.', 'Weighted sales hide the all-or-nothing outcome of an approval.'],
+  },
+  fmcg: {
+    assumes: ['Revenue grows from separate volume and price effects. Gross margin shifts by a fixed amount a year. Brand, distribution and overheads are shares of revenue. Working capital is a share of revenue.'],
+    doesNot: ['No category or brand split, no raw material hedging, no currency effects.', 'Volume and price are independent: a price rise does not cut volume.'],
+  },
+  renewables: {
+    assumes: ['Generation = average MW x hours x capacity utilisation factor, reduced by ageing. Revenue = generation x tariff. Operating cost is per MW. New capacity is funded from cash flow and net debt.'],
+    doesNot: ['No curtailment, grid delay, project-by-project debt or tax holiday.', 'No merchant price exposure after a power purchase agreement ends.'],
+  },
+  manufacturing: {
+    assumes: [
+      'One product and one price per tonne. Volume is capacity times utilisation. Cost per tonne rises with a fixed inflation rate.',
+      'Working capital is ignored. Capex is expansion capex per tonne plus maintenance as a share of revenue.',
+    ],
+    doesNot: [
+      'No product mix, commodity pass-through lags, plant shutdowns, inventory valuation effects, by-products, export duties or environmental capex.',
     ],
   },
   credit: {
