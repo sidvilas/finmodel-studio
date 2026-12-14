@@ -3,6 +3,8 @@ import type { ChartSpec, Commentary, Fmt, ModelId, ModelResult, ProjectState, Sc
 import { ENGINE_MAP, SCENARIO_LABEL, effectiveParams, runAllScenarios } from '../engines';
 import { fmtVal, money, mx, pc } from '../utils/format';
 import { safeName, saveBlob } from '../utils/download';
+import { fullForm } from '../utils/glossary';
+import { APP_NAME, APP_VERSION, FRAMEWORKS, MODEL_NOTES, fingerprint } from '../utils/meta';
 
 const NAVY = '0B2545';
 const SLATE = '334155';
@@ -42,7 +44,7 @@ function frame(pptx: PptxGenJS, title: string, project: ProjectState, section: s
   s.addText(trunc(title, 150), { x: 0.6, y: 0.56, w: W - 1.2, h: 0.95, fontFace: FONT, fontSize: 22, bold: true, color: NAVY, valign: 'top', margin: 0, fit: 'shrink' });
   s.addShape(pptx.ShapeType.line, { x: 0.6, y: 1.55, w: W - 1.2, h: 0, line: { color: GOLD, width: 1.5 } });
   s.addShape(pptx.ShapeType.line, { x: 0.6, y: 7.0, w: W - 1.2, h: 0, line: { color: LINE, width: 0.75 } });
-  s.addText(`${project.name}  |  ${project.client}  |  Confidential`, { x: 0.6, y: 7.05, w: 9, h: 0.3, fontFace: FONT, fontSize: 9, color: MUTED, margin: 0 });
+  s.addText(`${project.name}  |  ${project.client}  |  Confidential  |  Run ${fingerprint(project).slice(0, 14)}`, { x: 0.6, y: 7.05, w: 9, h: 0.3, fontFace: FONT, fontSize: 9, color: MUTED, margin: 0 });
   return s;
 }
 function pageNo(s: PptxGenJS.Slide, n: number) {
@@ -172,7 +174,7 @@ export async function buildDeck(project: ProjectState, results: ModelResult[], o
       s.addShape(pptx.ShapeType.rect, { x, y: 1.8, w: bw, h: 1.45, fill: { color: PALE }, line: { color: LINE, width: 0.75 } });
       s.addShape(pptx.ShapeType.rect, { x, y: 1.8, w: bw, h: 0.07, fill: { color: i === 0 ? GOLD : NAVY }, line: { color: i === 0 ? GOLD : NAVY, width: 0 } });
       s.addText(val(k.value, k.fmt, r), { x: x + 0.15, y: 1.97, w: bw - 0.3, h: 0.7, fontFace: FONT, fontSize: 28, bold: true, color: NAVY, margin: 0, fit: 'shrink' });
-      s.addText(k.label, { x: x + 0.15, y: 2.68, w: bw - 0.3, h: 0.5, fontFace: FONT, fontSize: 11, color: SLATE, margin: 0, valign: 'top' });
+      s.addText(fullForm(k.label), { x: x + 0.15, y: 2.68, w: bw - 0.3, h: 0.5, fontFace: FONT, fontSize: 11, color: SLATE, margin: 0, valign: 'top' });
     });
     const cols: [string, string][] = [['Situation', com.situation], ['Complication', com.complication], ['Resolution', com.resolution]];
     const cw = (W - 1.2 - 0.3 * 2) / 3;
@@ -195,14 +197,14 @@ export async function buildDeck(project: ProjectState, results: ModelResult[], o
     const rows: TC[][] = [[th('Key driver', 'left'), th('Downside'), th('Base'), th('Upside')]];
     pick.forEach((f, i) => {
       const bg = i % 2 ? { color: 'FFFFFF' } : { color: PALE };
-      rows.push([td(trunc(f.label, 44), { align: 'left', fill: bg }), ...SCEN.map((k) => td(cell(eff[k][f.key], f.fmt), { fill: bg, bold: k === 'base' }))]);
+      rows.push([td(trunc(fullForm(f.label), 54), { align: 'left', fill: bg }), ...SCEN.map((k) => td(cell(eff[k][f.key], f.fmt), { fill: bg, bold: k === 'base' }))]);
     });
     s.addText('Operating assumptions', { x: 0.6, y: 1.72, w: 6.2, h: 0.3, fontFace: FONT, fontSize: 13, bold: true, color: NAVY, margin: 0 });
     s.addTable(rows, { x: 0.6, y: 2.1, w: 6.4, colW: [3.1, 1.1, 1.1, 1.1], rowH: 0.4, border: { type: 'solid', color: LINE, pt: 0.5 } });
     const krows: TC[][] = [[th('Output', 'left'), th('Downside'), th('Base'), th('Upside')]];
     r.kpis.forEach((k, i) => {
       const bg = i % 2 ? { color: 'FFFFFF' } : { color: PALE };
-      krows.push([td(trunc(k.label, 34), { align: 'left', fill: bg }), ...SCEN.map((sk) => td(val(all[sk].kpis[i]?.value ?? NaN, k.fmt, r), { fill: bg, bold: sk === 'base' }))]);
+      krows.push([td(trunc(fullForm(k.label), 44), { align: 'left', fill: bg }), ...SCEN.map((sk) => td(val(all[sk].kpis[i]?.value ?? NaN, k.fmt, r), { fill: bg, bold: sk === 'base' }))]);
     });
     s.addText('Scenario outputs', { x: 7.4, y: 1.72, w: 5.3, h: 0.3, fontFace: FONT, fontSize: 13, bold: true, color: NAVY, margin: 0 });
     s.addTable(krows, { x: 7.4, y: 2.1, w: 5.33, colW: [2.3, 1.01, 1.01, 1.01], rowH: 0.46, border: { type: 'solid', color: LINE, pt: 0.5 } });
@@ -261,7 +263,7 @@ export async function buildDeck(project: ProjectState, results: ModelResult[], o
       const rows: TC[][] = [[th('Metric', 'left'), th('Value')]];
       r.valuation.slice(0, 11).forEach((kv, i) => {
         const bg = i % 2 ? { color: 'FFFFFF' } : { color: PALE };
-        rows.push([td(trunc(kv.label, 36), { align: 'left', fill: bg, fontSize: 10 }), td(val(kv.value, kv.fmt, r), { fill: bg, fontSize: 10, bold: true })]);
+        rows.push([td(trunc(fullForm(kv.label), 48), { align: 'left', fill: bg, fontSize: 10 }), td(val(kv.value, kv.fmt, r), { fill: bg, fontSize: 10, bold: true })]);
       });
       s.addTable(rows, { x: 8.1, y: 1.8, w: 4.63, colW: [3.13, 1.5], rowH: 0.38, border: { type: 'solid', color: LINE, pt: 0.5 } });
     }
@@ -335,7 +337,7 @@ export async function buildDeck(project: ProjectState, results: ModelResult[], o
       const x = 0.6 + i * (bw + 0.25);
       s.addShape(pptx.ShapeType.rect, { x, y: 1.75, w: bw, h: 1.05, fill: { color: PALE }, line: { color: LINE, width: 0.75 } });
       s.addText(val(k.value, k.fmt, o), { x: x + 0.1, y: 1.8, w: bw - 0.2, h: 0.55, fontFace: FONT, fontSize: 18, bold: true, color: NAVY, margin: 0, fit: 'shrink' });
-      s.addText(trunc(k.label, 40), { x: x + 0.1, y: 2.35, w: bw - 0.2, h: 0.42, fontFace: FONT, fontSize: 9, color: SLATE, margin: 0, valign: 'top' });
+      s.addText(trunc(fullForm(k.label), 60), { x: x + 0.1, y: 2.35, w: bw - 0.2, h: 0.42, fontFace: FONT, fontSize: 9, color: SLATE, margin: 0, valign: 'top' });
     });
     const ch = o.charts[0];
     if (ch) addChartSpec(pptx, s, ch, { x: 0.6, y: 3.0, w: 6.4, h: 3.9 });
@@ -345,6 +347,30 @@ export async function buildDeck(project: ProjectState, results: ModelResult[], o
       { text: 'Resolution', options: { bold: true, color: NAVY, breakLine: true } },
       { text: trunc(c.resolution, 240), options: { color: SLATE } },
     ], { x: 7.3, y: 3.05, w: 5.43, h: 3.8, fontFace: FONT, fontSize: 12, valign: 'top', margin: 0, paraSpaceAfter: 6 });
+    pageNo(s, n);
+  }
+
+  /* Last slide: method, assumptions and limits */
+  {
+    const s = frame(pptx, 'How these numbers were produced, what they assume and what they leave out', project, 'Method and limits'); n++;
+    const fw = FRAMEWORKS.find((f) => f.id === (project.framework ?? 'IFRS'))!;
+    const used = !!project.aiUsed || (project.policies ?? []).some((x) => x.source === 'ai');
+    s.addText([
+      { text: 'Method', options: { bold: true, color: NAVY, breakLine: true } },
+      { text: `Every figure comes from fixed, pre-coded formulas in ${APP_NAME} ${APP_VERSION}. The same inputs always give the same results.`, options: { color: SLATE, breakLine: true } },
+      { text: used ? 'An optional AI assistant helped read documents. Everything it proposed was confirmed by the user first, and it calculated nothing.' : 'No AI was used in preparing these numbers.', options: { color: SLATE, breakLine: true } },
+      { text: `Reporting basis: ${fw.name}. Currency: ${project.currency}. Run fingerprint: ${fingerprint(project)}.`, options: { color: SLATE, breakLine: true } },
+      { text: 'Inputs', options: { bold: true, color: NAVY, breakLine: true } },
+      { text: 'Shipped defaults are examples. Every assumption is listed with its source in the Excel file, sheet "Assumptions & Drivers".', options: { color: SLATE, breakLine: true } },
+      { text: 'Not advice', options: { bold: true, color: NAVY, breakLine: true } },
+      { text: 'A planning model. Not audited, and not investment, tax or legal advice.', options: { color: SLATE } },
+    ], { x: 0.6, y: 1.75, w: 5.6, h: 5.1, fontFace: FONT, fontSize: 12, valign: 'top', margin: 0, paraSpaceAfter: 6 });
+    const rows: PptxGenJS.TableRow[] = [[{ text: 'Model', options: { bold: true, color: 'FFFFFF', fill: { color: NAVY }, fontSize: 10 } }, { text: 'Does not do', options: { bold: true, color: 'FFFFFF', fill: { color: NAVY }, fontSize: 10 } }]];
+    results.slice(0, 8).forEach((o, i) => rows.push([
+      { text: trunc(o.title, 30), options: { fontSize: 9, bold: true, color: NAVY, fill: { color: i % 2 ? 'FFFFFF' : PALE } } },
+      { text: trunc(MODEL_NOTES[o.modelId].doesNot[0] ?? '', 150), options: { fontSize: 9, color: SLATE, fill: { color: i % 2 ? 'FFFFFF' : PALE } } },
+    ]));
+    s.addTable(rows, { x: 6.5, y: 1.75, w: W - 7.1, colW: [1.9, W - 7.1 - 1.9], border: { type: 'solid', color: LINE, pt: 0.5 }, valign: 'top' });
     pageNo(s, n);
   }
   return pptx;

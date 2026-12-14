@@ -10,6 +10,8 @@
     "test": "tsx scripts/selftest.ts"
   },
   "dependencies": {
+    "jszip": "^3.10.2",
+    "pdfjs-dist": "^4.10.38",
     "exceljs": "^4.4.0",
     "lucide-react": "^0.460.0",
     "pptxgenjs": "^3.12.0",

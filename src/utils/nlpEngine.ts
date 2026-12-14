@@ -248,12 +248,18 @@ export function buildProject(
   const models = nlp.models.map((id) => defaultModelState(id));
   const applied: Record<string, string[]> = {};
   const notes = [...nlp.notes];
+  const sources: Record<string, string> = {};
+  const inputLog: string[] = [];
   for (const m of models) {
     applied[m.model] = applyEntities(m, ent);
     const e = ENGINE_MAP[m.model];
+    for (const f of e.fields) {
+      if (!f.entity || ent[f.entity] === undefined || !Number.isFinite(ent[f.entity])) continue;
+      sources[`${m.model}.${f.key}`] = nlp.entities[f.entity] !== undefined ? 'Read from the text you typed' : wb ? `Read from your upload: ${wb.fileName}` : 'Read from your input';
+    }
     for (const d of e.datasets) {
       const rows = wb?.datasets?.[d.key] as DatasetRow[] | undefined;
-      if (rows && rows.length) { m.datasets[d.key] = rows.map((r) => ({ ...r })); notes.push(`${e.short}: loaded ${rows.length} rows into "${d.label}" from the upload.`); }
+      if (rows && rows.length) { sources[`${m.model}.${d.key}`] = `Table read from your upload: ${wb?.fileName}`; m.datasets[d.key] = rows.map((r) => ({ ...r })); notes.push(`${e.short}: loaded ${rows.length} rows into "${d.label}" from the upload.`); }
     }
   }
   const currency = nlp.currency ?? opts.currency ?? 'USD';
@@ -264,7 +270,13 @@ export function buildProject(
     currency,
     scenario: nlp.scenario ?? 'base',
     models,
+    framework: 'IFRS',
+    sources,
+    inputLog,
   };
+  if (wb) inputLog.push(`File(s) read: ${wb.fileName}. Line items found: ${wb.items.map((i) => i.label).join(', ') || 'none'}.`);
+  if (nlp.notes.length) inputLog.push(`Text reader notes: ${nlp.notes.join(' ')}`);
+  inputLog.push(`Models selected: ${models.map((m) => ENGINE_MAP[m.model].label).join(', ')}.`);
   return { project, applied, notes };
 }
 
@@ -291,7 +303,7 @@ export function saveLlmSettings(s: LlmSettings): void {
 }
 export const llmEnabled = (s: LlmSettings) => s.provider !== 'none' && s.apiKey.trim().length > 8;
 
-async function callLlm(s: LlmSettings, system: string, user: string, maxTokens = 1800): Promise<string> {
+export async function callLlm(s: LlmSettings, system: string, user: string, maxTokens = 1800): Promise<string> {
   const model = s.model.trim() || DEFAULT_MODEL_NAME[s.provider === 'gemini' ? 'gemini' : 'anthropic'];
   if (s.provider === 'anthropic') {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -325,7 +337,7 @@ async function callLlm(s: LlmSettings, system: string, user: string, maxTokens =
   throw new Error('No AI provider configured.');
 }
 
-function extractJson<T>(text: string): T | null {
+export function extractJson<T>(text: string): T | null {
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   const body = fence ? fence[1] : text;
   const a = body.indexOf('{'), b = body.lastIndexOf('}');

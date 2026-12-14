@@ -20,3 +20,5 @@ body { @apply bg-slate-50 text-slate-800 antialiased; font-family: Inter, system
 .link-cell { color: #008000; }
 .scroll-thin::-webkit-scrollbar { height: 8px; width: 8px; }
 .scroll-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+
+html, body { overflow-x: hidden; }

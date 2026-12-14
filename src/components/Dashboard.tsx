@@ -8,6 +8,12 @@ import { SensitivityHeatmap } from './SensitivityHeatmap';
 import { ScheduleGrid } from './ScheduleGrid';
 import { AssumptionDrawer } from './AssumptionDrawer';
 import { ExportBar } from './ExportBar';
+import { ProjectHub } from './ProjectHub';
+import { fullForm } from '../utils/glossary';
+import { fingerprint } from '../utils/meta';
+import { healthChecks, worst } from '../utils/health';
+import type { LlmSettings } from '../types/models';
+import { Gavel } from 'lucide-react';
 
 const CURRENCIES: CurrencyCode[] = ['USD', 'AED', 'INR', 'EUR', 'GBP'];
 
@@ -28,10 +34,15 @@ export function Dashboard(props: {
   aiOn: boolean;
   onRewrite: () => void;
   onBack: () => void;
+  llm: LlmSettings;
+  openSettings: () => void;
 }) {
   const { project, setProject, commentary } = props;
   const [active, setActive] = useState(0); // -1 = suite overview
   const [drawer, setDrawer] = useState(false);
+  const [hub, setHub] = useState(false);
+  const [targetCcy, setTargetCcy] = useState<CurrencyCode | undefined>(undefined);
+  const [hubTab, setHubTab] = useState<'assume' | 'currency' | 'rules' | 'checks'>('assume');
   const [schedTab, setSchedTab] = useState(0);
   const safeActive = Math.min(active, project.models.length - 1);
 
@@ -39,6 +50,8 @@ export function Dashboard(props: {
   const r = results[Math.max(0, safeActive)];
   const model = project.models[Math.max(0, safeActive)];
   const com = commentary[r.modelId] ?? r.commentary;
+  const checks = useMemo(() => healthChecks(project, results), [project, results]);
+  const level = worst(checks);
 
   const update = (patch: Partial<ProjectState>) => setProject({ ...project, ...patch });
   const setModel = (m: ModelState) => update({ models: project.models.map((x) => (x.model === m.model ? m : x)) });
@@ -59,7 +72,7 @@ export function Dashboard(props: {
             <input value={project.name} onChange={(e) => update({ name: e.target.value })} aria-label="Project name" className="w-full bg-transparent text-lg font-bold text-navy-900 outline-none focus:underline" />
             <input value={project.client} onChange={(e) => update({ client: e.target.value })} aria-label="Client" className="w-full bg-transparent text-xs text-slate-500 outline-none focus:underline" />
           </div>
-          <select aria-label="Currency" value={project.currency} onChange={(e) => update({ currency: e.target.value as CurrencyCode })} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm">
+          <select aria-label="Currency (label only: use the hub to convert amounts)" title="Changes the label only. Open Hub, Currency to convert the amounts." value={project.currency} onChange={(e) => { setTargetCcy(e.target.value as CurrencyCode); setHubTab('currency'); setHub(true); }} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm">
             {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
           </select>
           <div className="inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Scenario">
@@ -68,6 +81,7 @@ export function Dashboard(props: {
             ))}
           </div>
           <button className="btn-primary !py-1.5 text-sm" onClick={() => setDrawer(true)} disabled={safeActive < 0}><SlidersHorizontal size={16} /> Assumptions</button>
+          <button className="btn-ghost !py-1.5 text-sm" onClick={() => { setHubTab('assume'); setHub(true); }}><Gavel size={16} /> Hub <span className={`ml-1 inline-block h-2 w-2 rounded-full ${level === 'fail' ? 'bg-red-500' : level === 'warn' ? 'bg-amber-500' : 'bg-emerald-500'}`} /></button>
         </div>
         <div className="scroll-thin mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4">
           {project.models.length > 1 && (
@@ -92,6 +106,12 @@ export function Dashboard(props: {
       </div>
 
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-6">
+        {level !== 'ok' && (
+          <button onClick={() => { setHubTab('checks'); setHub(true); }} className={`flex w-full items-center gap-2 rounded-lg border px-4 py-2 text-left text-sm ${level === 'fail' ? 'border-red-200 bg-red-50 text-red-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+            <span className="font-semibold">{checks.filter((c) => c.level === 'fail').length} failed, {checks.filter((c) => c.level === 'warn').length} to review.</span> <span className="truncate">{checks.find((c) => c.level !== 'ok')?.msg}</span> <span className="ml-auto shrink-0 underline">Open checks</span>
+          </button>
+        )}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400"><span>Run fingerprint <span className="font-mono text-slate-500">{fingerprint(project)}</span></span><span>Framework {project.framework ?? 'IFRS'}</span><span>Rates as of {project.fxAsOf ?? 'default'}</span></div>
         {props.notes.length > 0 && (
           <div className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">{props.notes.join(' ')}</div>
         )}
@@ -106,7 +126,7 @@ export function Dashboard(props: {
                   {o.kpis.slice(0, 3).map((k) => (
                     <div key={k.label} className="rounded-lg bg-slate-50 p-2">
                       <div className="text-lg font-bold tabular-nums text-navy-900">{kpiText(k.value, k.fmt, o)}</div>
-                      <div className="text-[11px] leading-tight text-slate-500">{k.label}</div>
+                      <div className="text-[11px] leading-tight text-slate-500">{fullForm(k.label)}</div>
                     </div>
                   ))}
                 </div>
@@ -120,7 +140,7 @@ export function Dashboard(props: {
                 <div key={k.label} className="card relative overflow-hidden p-4">
                   <div className={`absolute inset-x-0 top-0 h-1 ${i === 0 ? 'bg-gold-500' : 'bg-navy-900'}`} />
                   <div className="text-2xl font-bold tabular-nums text-navy-900">{kpiText(k.value, k.fmt, r)}</div>
-                  <div className="mt-1 text-xs font-medium text-slate-600">{k.label}</div>
+                  <div className="mt-1 text-xs font-medium text-slate-600">{fullForm(k.label)}</div>
                   {k.sub && <div className="mt-0.5 text-[11px] text-slate-400">{k.sub}</div>}
                 </div>
               ))}
@@ -153,7 +173,7 @@ export function Dashboard(props: {
               <div className="scroll-thin mb-3 flex gap-1 overflow-x-auto">
                 {r.schedules.map((s, i) => <button key={s.id} onClick={() => setSchedTab(i)} className={`chip whitespace-nowrap ${schedTab === i ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-navy-700'}`}>{s.title.length > 46 ? s.title.slice(0, 44) + '...' : s.title}</button>)}
               </div>
-              {r.schedules[Math.min(schedTab, r.schedules.length - 1)] && <ScheduleGrid sch={r.schedules[Math.min(schedTab, r.schedules.length - 1)]} />}
+              {r.schedules[Math.min(schedTab, r.schedules.length - 1)] && <ScheduleGrid key={r.modelId + schedTab} sch={r.schedules[Math.min(schedTab, r.schedules.length - 1)]} result={r} />}
             </section>
 
             <section className="card overflow-hidden">
@@ -161,7 +181,7 @@ export function Dashboard(props: {
               <div className="grid md:grid-cols-2">
                 {r.valuation.map((kv, i) => (
                   <div key={kv.id} className={`flex items-center justify-between border-b border-slate-100 px-4 py-1.5 text-sm ${i % 2 ? 'bg-white' : 'bg-slate-50/50'}`}>
-                    <span className="text-slate-600">{kv.label}</span>
+                    <span className="text-slate-600">{fullForm(kv.label)}</span>
                     <span className="font-semibold tabular-nums text-navy-900">{kpiText(kv.value, kv.fmt, r)}</span>
                   </div>
                 ))}
@@ -187,6 +207,7 @@ export function Dashboard(props: {
       </main>
 
       {safeActive >= 0 && <AssumptionDrawer model={model} scenario={project.scenario} open={drawer} onClose={() => setDrawer(false)} onChange={setModel} />}
+      {hub && <ProjectHub project={project} setProject={setProject} results={results} llm={props.llm} openSettings={props.openSettings} onClose={() => { setHub(false); setHubTab('assume'); }} initialTab={hubTab} targetCurrency={targetCcy} />}
       <ExportBar project={project} results={results} commentary={commentary} primary={r.modelId} />
     </div>
   );

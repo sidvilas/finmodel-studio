@@ -3,6 +3,7 @@ import type { DatasetDef, DatasetRow, ModelState, ScenarioKey } from '../types/m
 import { ENGINE_MAP, defaultModelState, effectiveParams } from '../engines';
 import { fmtVal } from '../utils/format';
 import { NumInput } from './NumInput';
+import { fullForm } from '../utils/glossary';
 
 export function DatasetEditor({ def, rows, onChange }: { def: DatasetDef; rows: DatasetRow[]; onChange: (rows: DatasetRow[]) => void }) {
   const max = def.maxRows ?? 40;
@@ -71,7 +72,7 @@ export function AssumptionDrawer({ model, scenario, open, onClose, onChange }: {
                 const differs = Math.abs(lv - base) > 1e-12;
                 return (
                   <div key={f.key} className="flex items-center justify-between gap-3 border-b border-slate-100 py-1.5">
-                    <label className="text-sm text-slate-700">{f.label}</label>
+                    <label className="text-sm text-slate-700">{fullForm(f.label)}</label>
                     <div className="flex shrink-0 items-center gap-2">
                       {differs && <span className="text-[11px] tabular-nums text-slate-400" title="Value used in the selected scenario">{fmtVal(lv, f.fmt)}</span>}
                       <NumInput value={base} fmt={f.fmt} onChange={(v) => onChange({ ...model, params: { ...model.params, [f.key]: v } })} />

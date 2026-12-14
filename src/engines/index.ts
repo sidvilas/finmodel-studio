@@ -15,9 +15,12 @@ import { realEstate } from './realEstate';
 import { projectFinance } from './projectFinance';
 import { saas } from './saas';
 import { options } from './options';
+import { mna } from './mna';
+import { capTable } from './capTable';
+import { credit } from './credit';
 
 export const ENGINES: EngineDef[] = [
-  threeStatement, fpa, cash13, consolidation, dcf, tradingComps, precedents, sotp, lbo, accretion, ipo, realEstate, projectFinance, saas, options,
+  threeStatement, fpa, cash13, consolidation, dcf, tradingComps, precedents, sotp, lbo, accretion, ipo, realEstate, projectFinance, saas, options, mna, capTable, credit,
 ];
 export const ENGINE_MAP = Object.fromEntries(ENGINES.map((e) => [e.id, e])) as Record<ModelId, EngineDef>;
 

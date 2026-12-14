@@ -18,7 +18,10 @@ export type ModelId =
   | 'realEstate'
   | 'projectFinance'
   | 'saas'
-  | 'options';
+  | 'options'
+  | 'mna'
+  | 'capTable'
+  | 'credit';
 
 export type Fmt = 'cur' | 'pct' | 'x' | 'num' | 'num2' | 'int' | 'price';
 
@@ -58,13 +61,51 @@ export interface ModelState {
   datasets: Record<string, DatasetRow[]>;
 }
 
+export type Framework = 'IFRS' | 'USGAAP' | 'INDAS';
+
+/** A note from a regulation, standard or policy document, typed, uploaded or suggested by the optional AI assistant. */
+export interface PolicyNote {
+  id: string;
+  title: string;
+  text: string;
+  source: 'typed' | 'uploaded' | 'ai' | 'library';
+  /** Exact quoted line from the document, for AI-suggested notes. */
+  quote?: string;
+  /** Where in the document the quote came from, when known. */
+  where?: string;
+  topics: string[];
+  /** The user has reviewed and accepted this note. */
+  confirmed: boolean;
+}
+/** An editable rule or limit the user wants recorded next to the model (tax rate, interest cap and so on). */
+export interface RuleRow { id: string; label: string; value: string; note: string; source: string; asOf: string }
+
+export interface SavedCase { id: string; name: string; savedAt: string; scenario: ScenarioKey; currency: CurrencyCode; models: ModelState[] }
+
 export interface ProjectState {
   name: string;
   client: string;
+  /** Reporting currency: the unit of every amount shown and exported. */
   currency: CurrencyCode;
   scenario: ScenarioKey;
   models: ModelState[];
+  /** Accounting framework the user reports under. Drives the framework bridge, not the core maths. */
+  framework?: Framework;
+  /** Units per 1 USD, editable, with the date they were set. */
+  fx?: Partial<Record<CurrencyCode, number>>;
+  fxAsOf?: string;
+  policies?: PolicyNote[];
+  rules?: RuleRow[];
+  /** Where each input came from, keyed `${modelId}.${fieldKey}`. Missing = shipped default. */
+  sources?: Record<string, string>;
+  /** Names and counts for the Read Me: files read, text parsed, AI used. */
+  inputLog?: string[];
+  aiUsed?: boolean;
+  cases?: SavedCase[];
+  /** Inputs for the accounting-framework bridge (leases, capitalised development costs). */
+  bridge?: FrameworkBridge;
 }
+export interface FrameworkBridge { reportedEbitda: number; leaseExpense: number; leaseLiability: number; devCosts: number; netDebtExLeases: number; enterpriseValue: number }
 
 /* ------------------------------ results ------------------------------ */
 

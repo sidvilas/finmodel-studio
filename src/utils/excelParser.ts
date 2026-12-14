@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { DatasetRow, DetectedItem, Entities, ParsedWorkbook, SheetData } from '../types/models';
+import { parseQty } from '../ingest/numbers';
 import { SAMPLES, type SampleDef } from './sampleData';
 
 export { SAMPLES };
@@ -7,16 +8,16 @@ export type { SampleDef };
 
 /* ------------------------------- dictionaries ------------------------------- */
 
-interface LineItemDef { key: string; label: string; re: RegExp }
+export interface LineItemDef { key: string; label: string; re: RegExp }
 /** Order matters: most specific patterns first. */
-const LINE_ITEMS: LineItemDef[] = [
+export const LINE_ITEMS: LineItemDef[] = [
   { key: 'ebitda', label: 'EBITDA', re: /^ebitda\b|operating profit before dep|earnings before interest,? tax(es)?,? dep/i },
   { key: 'netIncome', label: 'Net income', re: /net (income|profit|earnings)|^pat\b|profit after tax/i },
   { key: 'ebit', label: 'EBIT', re: /^ebit\b|^operating (income|profit)/i },
   { key: 'da', label: 'D&A', re: /depreciation|amorti[sz]ation|^d&a/i },
   { key: 'interest', label: 'Interest expense', re: /interest (expense|cost)|finance cost|^net interest/i },
   { key: 'tax', label: 'Income tax', re: /income tax|tax expense|provision for tax|^taxes?$/i },
-  { key: 'cogs', label: 'COGS', re: /cost of (goods|sales|revenue)|^cogs|direct cost/i },
+  { key: 'cogs', label: 'COGS', re: /cost of (goods|sales|revenue|materials|products|services)|^cogs|direct cost/i },
   { key: 'opex', label: 'Operating expenses', re: /operating expenses|^opex|sg&a|selling.*admin|overheads?$|^g&a/i },
   { key: 'revenue', label: 'Revenue', re: /^(total |net |gross )?(revenues?|sales|turnover|net sales)\b|^total income|^top[- ]?line/i },
   { key: 'capex', label: 'Capex', re: /capex|capital expenditure|purchase of (property|ppe|fixed assets)/i },
@@ -75,18 +76,17 @@ function isPeriod(c: unknown): boolean {
     || /^y\d+$/i.test(s) || MONTHS_RE.test(s) || /^(ltm|ttm)$/i.test(s);
 }
 
+const UNIT_WORD = /\d\s*(bn|b|mn|mm|m|million|billion|k|thousand|cr|crore|crores|l|lk|lakh|lakhs)\b/i;
+/** Reads numbers the way people type them: 1,200  (500)  12%  $1.2M  AED 3.5k  1.234,50  "approx 80". Unit words become millions. */
 const num = (v: unknown): number | null => {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
-  if (typeof v === 'string') {
-    const t = v.trim().replace(/,/g, '');
-    if (/^\(?-?\d+(\.\d+)?\)?%?$/.test(t)) {
-      const neg = t.startsWith('(') || t.startsWith('-');
-      const n = parseFloat(t.replace(/[()%-]/g, ''));
-      const val = t.endsWith('%') ? n / 100 : n;
-      return neg ? -val : val;
-    }
-  }
-  return null;
+  if (typeof v !== 'string') return null;
+  const q = parseQty(v);
+  if (!q.ok || q.n === null) return null;
+  let n = q.n;
+  if (q.pct) return n / 100;
+  if (UNIT_WORD.test(v) || /\b(crores?|lakhs?)\b/i.test(v)) n = n / 1e6;
+  return n;
 };
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : v == null ? '' : String(v));
 
@@ -142,7 +142,26 @@ function unitScale(sheet: SheetData): number {
   return 1;
 }
 
-export function analyseSheets(fileName: string, sheets: SheetData[]): ParsedWorkbook {
+/** Years down the first column and line items across the top: flip it so the normal reader can use it. */
+export function transposeIfNeeded(sh: SheetData): SheetData {
+  const hasPeriodRow = sh.rows.slice(0, 14).some((r) => r.filter(isPeriod).length >= 2);
+  if (hasPeriodRow) return sh;
+  for (let r = 0; r < Math.min(sh.rows.length, 14); r++) {
+    const labels = sh.rows[r].filter((c) => typeof c === 'string' && LINE_ITEMS.some((d) => d.re.test(c.trim())));
+    if (labels.length < 3) continue;
+    const below = sh.rows.slice(r + 1, r + 12).filter((row) => isPeriod(row[0]));
+    if (below.length < 2) continue;
+    const width = Math.max(...sh.rows.slice(r).map((x) => x.length));
+    const rows: (string | number | null)[][] = [];
+    const head = sh.rows.slice(0, r);
+    for (let c = 0; c < width; c++) rows.push(sh.rows.slice(r).map((x) => x[c] ?? null));
+    return { name: sh.name, rows: [...head, ...rows] };
+  }
+  return sh;
+}
+
+export function analyseSheets(fileName: string, sheetsIn: SheetData[]): ParsedWorkbook {
+  const sheets = sheetsIn.map(transposeIfNeeded);
   const items: DetectedItem[] = [];
   const datasets: ParsedWorkbook['datasets'] = {};
   const warnings: string[] = [];

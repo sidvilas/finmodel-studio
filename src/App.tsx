@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Settings } from 'lucide-react';
 import type { Commentary, LlmSettings, ModelId, ModelResult, ParsedWorkbook, ProjectState } from './types/models';
-import { runModel } from './engines';
+import { ENGINES, runModel } from './engines';
 import { buildProject, enhanceWithLlm, llmEnabled, loadLlmSettings, parsePrompt, writeCommentary } from './utils/nlpEngine';
 import { CommandStudio } from './components/CommandStudio';
 import { Dashboard } from './components/Dashboard';
@@ -47,7 +47,7 @@ export default function App() {
         try { nlp = await enhanceWithLlm(prompt, nlp, wb, llm); }
         catch (e) { extra.push(`AI enhancer skipped: ${e instanceof Error ? e.message : 'request failed'}. Used rule-based parsing.`); }
       }
-      if (override) nlp = { ...nlp, models: override, bundle: override.length === 15 };
+      if (override) nlp = { ...nlp, models: override, bundle: override.length === ENGINES.length };
       const built = buildProject(nlp, wb);
       setProject(built.project);
       setCommentary({});
@@ -61,11 +61,11 @@ export default function App() {
 
   return (
     <div className="min-h-full">
-      <button className="fixed right-4 top-4 z-30 rounded-full border border-slate-200 bg-white p-2 text-slate-500 shadow-sm hover:text-navy-900" aria-label="Settings" onClick={() => setSettingsOpen(true)}><Settings size={18} /></button>
+      {stage === 'studio' && <button className="fixed right-4 top-4 z-30 rounded-full border border-slate-200 bg-white p-2 text-slate-500 shadow-sm hover:text-navy-900" aria-label="Settings" onClick={() => setSettingsOpen(true)}><Settings size={18} /></button>}
       {stage === 'studio' || !project ? (
         <CommandStudio wb={wb} setWb={setWb} prompt={prompt} setPrompt={setPrompt} override={override} setOverride={setOverride} llm={llm} openSettings={() => setSettingsOpen(true)} busy={busy} error={error} onGenerate={generate} />
       ) : (
-        <Dashboard project={project} setProject={setProject} commentary={commentary} notes={notes} aiBusy={aiBusy} aiOn={llmEnabled(llm)} onRewrite={() => projectRef.current && void rewrite(projectRef.current, llm)} onBack={() => setStage('studio')} />
+        <Dashboard project={project} setProject={setProject} commentary={commentary} notes={notes} aiBusy={aiBusy} aiOn={llmEnabled(llm)} llm={llm} openSettings={() => setSettingsOpen(true)} onRewrite={() => projectRef.current && void rewrite(projectRef.current, llm)} onBack={() => setStage('studio')} />
       )}
       <SettingsDrawer key={String(settingsOpen)} open={settingsOpen} onClose={() => setSettingsOpen(false)} value={llm} onChange={setLlm} />
     </div>
